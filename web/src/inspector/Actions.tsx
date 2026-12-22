@@ -1,3 +1,4 @@
+import { HOME } from '../desktop/routes.ts';
 import { useState } from 'react';
 import { resumeCommand, type SessionView } from '../../../shared/sessions.ts';
 import { PUBLIC_DEMO } from '../live/edition.ts';
@@ -37,7 +38,7 @@ export function Actions({ session: t, city, replies }: Props) {
         </a>
       )}
       {!replies && (
-        <a className={ui.button} href={'/#' + encodeURIComponent(t.id)}>
+        <a className={ui.button} href={HOME + '#' + encodeURIComponent(t.id)}>
           Open in city{!demo && ' to reply'}
         </a>
       )}

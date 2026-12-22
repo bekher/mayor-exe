@@ -1,3 +1,4 @@
+import { APPS } from '../desktop/routes.ts';
 import { useEffect, useRef, type ReactNode } from 'react';
 import './city.css';
 import './panel.css';
@@ -85,11 +86,11 @@ export function CityMap({ active, taskbar, onTour, onReplay, onCounts }: Props) 
             <u>C</u>ity
           </button>
           <button type="button" id="crew" />
-          <a href="/desk.html">Work desk</a>
-          <a href="/desk.html#briefing" title="Since last check-in">
+          <a href={APPS.desk.path}>Work desk</a>
+          <a href={APPS.desk.path + '#briefing'} title="Since last check-in">
             Briefing
           </a>
-          <a href="/district.html">3D district</a>
+          <a href={APPS.district.path}>3D district</a>
           <div className="space" />
           <div id="lenses" role="group" aria-label="Highlight agents" />
         </nav>

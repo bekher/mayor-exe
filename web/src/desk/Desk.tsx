@@ -1,3 +1,4 @@
+import { APPS, HOME } from '../desktop/routes.ts';
 import {
   useEffect,
   useRef,
@@ -224,9 +225,9 @@ export function Desk() {
         onClose={close}
       >
         <nav aria-label="Pages">
-          <a href="/">City map</a>
-          <a href="/district.html">3D district</a>
-          <a href="/desk.html#briefing">Briefing</a>
+          <a href={HOME}>City map</a>
+          <a href={APPS.district.path}>3D district</a>
+          <a href={APPS.desk.path + '#briefing'}>Briefing</a>
         </nav>
         <GetLink />
       </TitleBar>

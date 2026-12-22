@@ -20,11 +20,14 @@ before(async () => {
 });
 after(() => rmSync(dist, { recursive: true, force: true }));
 
-async function visit(t, address) {
-  const url = new URL(address, 'https://city.example');
+async function visit(t, address, base = '/') {
+  const url = new URL(base + address.slice(1), 'https://city.example');
   const requests = [];
   const errors = [];
-  const html = readFileSync(join(dist, url.pathname.slice(1) || 'index.html'), 'utf8');
+  const html = readFileSync(
+    join(dist, url.pathname.slice(base.length) || 'index.html'),
+    'utf8',
+  );
   const virtualConsole = new VirtualConsole().on('jsdomError', (error) =>
     errors.push(error.message),
   );
@@ -75,6 +78,35 @@ async function visit(t, address) {
   return { window, document, $, button, until, requests, errors };
 }
 
+function checkPaths(page, base) {
+  for (const link of page.document.querySelectorAll('a[href], script[src], link[href]')) {
+    const url = new URL(link.href || link.src, page.window.location.href);
+    if (url.origin === page.window.location.origin)
+      assert.ok(url.pathname.startsWith(base), url.pathname);
+  }
+}
+
+test('a Pages project keeps the boot, navigation and help files under its own path', async (t) => {
+  const base = '/mayor-exe/';
+  const page = await visit(t, '/', base);
+  const { $, button, until, window } = page;
+  await until(() => $(boot));
+  button('Skip').click();
+  await until(() => button('Leave me to it'));
+  button('Leave me to it').click();
+  checkPaths(page, base);
+  assert.ok($('a[href="/mayor-exe/LICENSE.txt"]'));
+  $('a[href="/mayor-exe/desk.html"]').click();
+  await until(() => $('article'));
+  assert.equal(window.location.pathname, base + 'desk.html');
+  checkPaths(page, base);
+  $('a[href="/mayor-exe/"]').click();
+  await until(() => window.location.pathname === base);
+  assert.equal($(boot), null);
+  assert.deepEqual(page.requests, []);
+  assert.deepEqual(page.errors, []);
+});
+
 const boot = '[aria-label="mayor.exe is starting"]';
 
 test('a visit boots, welcomes with real counts, answers a reply and never uses the network', async (t) => {
@@ -123,8 +155,9 @@ for (const [address, title, ready] of [
   ['/district.html', '3D district', () => 'section select:not([disabled])'],
 ])
   test(address + ' opens directly from a file, without a boot screen', async (t) => {
-    const page = await visit(t, address);
+    const page = await visit(t, address, '/mayor-exe/');
     await page.until(() => page.$(ready()));
+    checkPaths(page, '/mayor-exe/');
     assert.equal(page.document.title, title + ' · mayor.exe');
     assert.equal(page.$(boot), null);
     assert.equal(page.button('Show me around'), undefined);

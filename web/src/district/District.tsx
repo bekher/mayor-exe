@@ -1,3 +1,4 @@
+import { APPS, HOME } from '../desktop/routes.ts';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Snapshot } from '../../../shared/contracts.ts';
 import { needsYou, plural, type SessionView } from '../../../shared/sessions.ts';
@@ -196,8 +197,8 @@ export function District() {
         onClose={close}
       >
         <nav aria-label="Pages">
-          <a href="/">City map</a>
-          <a href="/desk.html">Work desk</a>
+          <a href={HOME}>City map</a>
+          <a href={APPS.desk.path}>Work desk</a>
         </nav>
         <GetLink />
       </TitleBar>
@@ -233,8 +234,8 @@ export function District() {
               <h2>3D view unavailable</h2>
               <p>{failure} The session list and conversations still work.</p>
               <p>
-                <a href="/">Open the City map</a> ·{' '}
-                <a href="/desk.html">Open the work desk</a>
+                <a href={HOME}>Open the City map</a> ·{' '}
+                <a href={APPS.desk.path}>Open the work desk</a>
               </p>
             </div>
           ) : (

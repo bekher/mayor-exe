@@ -89,9 +89,11 @@ function publicDemo(): Plugin {
   };
 }
 
-// A static site for the root of a domain, written to dist-pages/. It shares the pages and
+// A portable static site, written to dist-pages/. It shares the pages and
 // views with the local app, but none of its server.
 export default mergeConfig(base, {
+  // The same artifact works at /, a Pages project path, or a custom domain.
+  base: './',
   plugins: [publicDemo()],
   // No .env file is looked for, wherever the build runs.
   envDir: false,

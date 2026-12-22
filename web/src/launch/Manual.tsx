@@ -1,3 +1,4 @@
+import { HOME } from '../desktop/routes.ts';
 import { PUBLIC_DEMO } from '../live/edition.ts';
 
 /** The text of Help. The two editions differ in where sessions come from and what a reply does. */
@@ -41,10 +42,14 @@ export function Manual() {
       {PUBLIC_DEMO && (
         <p>
           {/* Files that only the public build has. */}
-          <a href="/LICENSE.txt" target="_blank" rel="noopener noreferrer">
+          <a href={HOME + 'LICENSE.txt'} target="_blank" rel="noopener noreferrer">
             License
           </a>{' '}
-          <a href="/THIRD_PARTY_NOTICES.txt" target="_blank" rel="noopener noreferrer">
+          <a
+            href={HOME + 'THIRD_PARTY_NOTICES.txt'}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
             Third-party notices
           </a>
         </p>

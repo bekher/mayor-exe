@@ -41,7 +41,7 @@ Provider logins stay in the `claude`, `codex` and `gh` tools. macOS is the main 
 
 The skyline lights up, then a welcome window offers a guided tour. Choose **Leave me to it** to explore on your own. Open **?** on the map to replay the boot or take the tour later.
 
-`npm run build:pages` writes a complete site to `dist-pages/`: three pages, their scripts and styles, the license and the third-party notices. It uses absolute addresses, so host it at the root of a domain, not in a subfolder. `/desk.html` and `/district.html` are real files, so deep links and reloads work without rewrite rules.
+`npm run build:pages` writes a complete site to `dist-pages/`: three pages, their scripts and styles, the license and the third-party notices. It uses relative assets and can run at the root or under a project path such as `/mayor-exe/`. The pages `desk.html` and `district.html` are real files, so deep links and reloads work without rewrite rules.
 
 It has the same map, desk, briefing and 3D district, but no server behind them. The city is computed in the page from fictional scripts. Replies get a scripted answer in the conversation, and snoozes and check-ins work as usual. All of that stays in the visitor's browser. The pages carry a policy that blocks fetch and WebSocket connections. Keep replies fictional, as your tab can remember them across reloads. The build reads no `.env` file, settings or sessions, and fails if a module of the server ends up in it.
 

@@ -72,7 +72,7 @@ test('the public build holds web files, the license and the notices, and nothing
   );
 });
 
-test('its pages work at the root of any domain under their own strict policy', () => {
+test('its pages use portable asset paths under their own strict policy', () => {
   const names = files();
   for (const page of pages) {
     const html = read(page);
@@ -103,8 +103,8 @@ test('its pages work at the root of any domain under their own strict policy', (
       .filter((url) => !url.startsWith('data:'));
     assert.ok(links.length > 1);
     for (const url of links) {
-      assert.match(url, /^\/assets\//);
-      assert.ok(names.includes(url.slice(1)), url);
+      assert.match(url, /^\.\/assets\//);
+      assert.ok(names.includes(url.slice(2)), url);
     }
     assert.ok(
       !links.some((url) => url.includes('renderer')),
