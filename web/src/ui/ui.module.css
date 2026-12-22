@@ -1,0 +1,122 @@
+/* Bevelled controls shared by every window. */
+
+/* Frames */
+.window {
+  padding: 3px;
+  background: var(--face);
+  color: var(--ink);
+  box-shadow: var(--up);
+}
+
+.sunken {
+  background: white;
+  box-shadow: var(--down);
+}
+
+/* Bars */
+.demo {
+  padding: 1px 8px;
+  background: #ffe27a;
+  color: #3a2600;
+  white-space: nowrap;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 5px;
+  font: 14px/1.3 var(--ui);
+}
+
+.statusBar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  padding-top: 4px;
+  color: #33435a;
+  font: 12px/1.4 var(--ui);
+}
+
+.statusBar > * {
+  padding: 4px 8px;
+  box-shadow:
+    inset 1px 1px #8595a8,
+    inset -1px -1px white;
+}
+
+/* Buttons */
+.button {
+  display: inline-block;
+  max-width: 100%;
+  padding: 7px 12px;
+  border: 0;
+  border-radius: 0;
+  background: var(--face);
+  color: #14233c;
+  box-shadow: var(--up);
+  font: 14px/1.3 var(--ui);
+  text-align: center;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.button:hover:enabled,
+a.button:hover {
+  background: #eff5ff;
+}
+
+.button:active:enabled,
+a.button:active,
+.button[aria-pressed='true'],
+.button[aria-expanded='true'] {
+  background: white;
+  color: navy;
+  box-shadow: var(--down);
+}
+
+.button:disabled {
+  color: #5a6472;
+  cursor: default;
+}
+
+/* Form fields */
+.field {
+  min-width: 0;
+  max-width: 100%;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 0;
+  background: white;
+  color: var(--ink);
+  box-shadow: var(--down);
+  font: 14px/1.3 var(--ui);
+}
+
+/* Read aloud, but not shown */
+.spoken {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (forced-colors: active) {
+  .button,
+  .field,
+  .sunken,
+  .window {
+    border: 1px solid;
+  }
+
+  .button[aria-pressed='true'] {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+}

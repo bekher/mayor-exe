@@ -1,0 +1,661 @@
+/* The City Map: the drawn map, its markers and the bars around it. Everything is nested
+   below .city, because the windows of the desktop share the page. See panel.css for the
+   inspector. */
+.city {
+  --face: #c0c0c0;
+  --bar: linear-gradient(90deg, #000080, #1084d0);
+  --up:
+    inset -1px -1px #000, inset 1px 1px #fff, inset -2px -2px grey, inset 2px 2px #dfdfdf;
+  --down:
+    inset -1px -1px white, inset 1px 1px grey, inset -2px -2px #dfdfdf,
+    inset 2px 2px black;
+  /* Extra rows of the bottom bar. */
+  --tasks: 0px;
+  --status: 0px;
+
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  color: black;
+  font:
+    14px/1.3 Tahoma,
+    Arial,
+    sans-serif;
+
+  &:has(.taskbar button:not([hidden])) {
+    @media (max-width: 1100px) {
+      #key {
+        display: none;
+      }
+    }
+
+    @media (max-width: 900px) {
+      --tasks: 34px;
+    }
+  }
+
+  /* Windows and a minimized inspector together need the room of the colour key. */
+  &:has([data-restore]):has(#panel-restore:not([hidden])) {
+    @media (max-width: 1500px) {
+      #key {
+        display: none;
+      }
+    }
+  }
+
+  /* Controls */
+  button,
+  a {
+    padding: 9px 13px;
+    border: 0;
+    border-radius: 0;
+    background: var(--face);
+    color: black;
+    box-shadow: var(--up);
+    font: inherit;
+    text-decoration: none;
+    cursor: pointer;
+  }
+
+  button:hover,
+  a:hover {
+    background: #ddd;
+    color: black;
+  }
+
+  small {
+    color: #111;
+    font-size: 12px;
+    font-weight: 500;
+  }
+
+  .space {
+    flex: 1;
+  }
+
+  /* Title bars */
+  .title {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    min-height: 23px;
+    padding: 3px 4px;
+    background: var(--bar);
+    color: white;
+    font-weight: bold;
+    --focus: white;
+  }
+
+  .title h1 {
+    font: inherit;
+  }
+
+  .skyline {
+    flex: none;
+    width: 17px;
+    height: 15px;
+    margin-right: 3px;
+    background:
+      repeating-linear-gradient(0deg, transparent 0 2px, #182b45 2px 3px),
+      repeating-linear-gradient(90deg, #ffe57c 0 2px, #14394c 2px 3px);
+    clip-path: polygon(
+      0 100%,
+      0 30%,
+      32% 30%,
+      32% 0,
+      70% 0,
+      70% 48%,
+      100% 48%,
+      100% 100%
+    );
+  }
+
+  .control {
+    flex: none;
+    width: 19px;
+    height: 17px;
+    padding: 0;
+    font: bold 15px/16px Arial;
+  }
+
+  .control:active {
+    background: #eee;
+    box-shadow: var(--down);
+  }
+
+  .demo {
+    margin-left: 6px;
+    padding: 0 6px;
+    background: #ffdf61;
+    color: black;
+    white-space: nowrap;
+  }
+
+  /* Map */
+  main {
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+    background: #1368a5;
+    touch-action: none;
+    user-select: none;
+    --focus: #ffdd28;
+  }
+
+  main:focus {
+    outline: none;
+  }
+
+  main svg {
+    display: block;
+    cursor: grab;
+  }
+
+  main svg image {
+    image-rendering: pixelated;
+  }
+
+  #scene {
+    transform-origin: 0 0;
+  }
+
+  .island,
+  #traffic [data-jam] {
+    cursor: pointer;
+  }
+
+  #traffic [data-jam]:hover {
+    filter: drop-shadow(0 0 3px #fff89c);
+  }
+
+  /* Markers */
+  #tags {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+
+  #tags button {
+    position: absolute;
+    white-space: nowrap;
+    transform: translate(-50%, -50%);
+    pointer-events: auto;
+  }
+
+  #tags .place {
+    z-index: 2;
+    padding: 3px 7px;
+    border: 1px solid black;
+    background: #fffad3;
+    box-shadow:
+      inset 1px 1px white,
+      inset -1px -1px #858585,
+      2px 2px #0007;
+    font: bold 13px Arial;
+  }
+
+  #tags .place:hover {
+    background: #000080;
+    color: white;
+  }
+
+  #tags .unmonitored {
+    opacity: 0.65;
+  }
+
+  .place b {
+    margin-left: 4px;
+    padding: 1px 3px;
+    background: #ffce1e;
+    color: black;
+  }
+
+  #tags .actor {
+    display: grid;
+    place-items: center;
+    padding: 0;
+    background: none;
+    box-shadow: none;
+  }
+
+  #tags :is(.actor:hover, .actor:focus-visible, .picked) {
+    z-index: 1;
+  }
+
+  .actor svg {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    pointer-events: none;
+  }
+
+  .actor:hover svg {
+    filter: drop-shadow(0 0 5px #fff6ae);
+  }
+
+  .actor.lit svg {
+    filter: drop-shadow(0 0 6px #ffff95);
+  }
+
+  .actor.working-office svg {
+    filter: drop-shadow(0 0 2px #fff) drop-shadow(0 0 5px #44ff70);
+  }
+
+  #tags .picked svg {
+    filter: drop-shadow(0 0 3px white) drop-shadow(0 0 3px gold);
+  }
+
+  .actor.dim {
+    opacity: 0.24;
+  }
+
+  .working-office b {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    padding: 0 4px;
+    border: 1px solid #bdffbb;
+    background: #075738;
+    color: white;
+    box-shadow: 1px 1px 0 #001a18;
+    font: bold 12px/16px Arial;
+    transform: translate(-50%, -70%);
+    pointer-events: none;
+  }
+
+  .working-office .count {
+    margin-left: 4px;
+  }
+
+  /* On small offices the badge shrinks to a dot, or to the number of background agents.
+     The one in use keeps its full badge. */
+  .distant:not(.picked, :hover, :focus-visible) {
+    svg {
+      filter: none;
+    }
+
+    b {
+      width: clamp(6px, 50%, 9px);
+      aspect-ratio: 1;
+      padding: 0;
+      border-color: #075738;
+      border-radius: 50%;
+      background: #6dff7c;
+      box-shadow: none;
+    }
+
+    b span {
+      display: none;
+    }
+
+    b:has(.count) {
+      width: auto;
+      aspect-ratio: auto;
+      padding: 0 2px;
+      border-color: #bdffbb;
+      border-radius: 0;
+      background: #075738;
+      font: bold 10px/11px Arial;
+    }
+
+    .count {
+      display: inline;
+      margin: 0;
+    }
+  }
+
+  /* A highlight chosen above the map still shows on small offices. */
+  .distant.lit:not(.picked, :hover, :focus-visible) svg {
+    filter: drop-shadow(0 0 3px #ffff95);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    &[data-active='true'] .running {
+      animation: city-work 1.4s infinite ease-in-out;
+    }
+  }
+
+  /* Bar at the top */
+  header {
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: 3;
+    padding: 3px;
+    background: var(--face);
+    box-shadow: var(--up);
+  }
+
+  nav {
+    display: flex;
+    align-items: center;
+    gap: 1px;
+    padding-top: 2px;
+  }
+
+  nav > :is(button, a) {
+    padding: 4px 10px;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  nav > :is(button, a):hover {
+    background: #000080;
+    color: white;
+  }
+
+  #lenses {
+    display: flex;
+    gap: 3px;
+  }
+
+  #lenses button {
+    padding: 5px 12px;
+    font-size: 13px;
+  }
+
+  #lenses button::before {
+    content: '';
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    margin-right: 7px;
+    background: #f22;
+    box-shadow: 0 0 0 1px black;
+  }
+
+  #lenses button:nth-child(2)::before {
+    background: gold;
+  }
+
+  #lenses button:nth-child(3)::before {
+    background: #bf72ed;
+  }
+
+  #lenses button:nth-child(4)::before {
+    background: #35ba26;
+  }
+
+  #lenses :is([aria-pressed='true'], button:active) {
+    background: #eee;
+    box-shadow: var(--down);
+  }
+
+  #lenses .active-count {
+    background: #a3f4ac;
+    font-weight: bold;
+  }
+
+  /* Bar at the bottom: open windows, map tools and status */
+  footer {
+    position: fixed;
+    inset: auto 0 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    gap: 4px;
+    height: calc(42px + var(--tasks) + var(--status));
+    padding: 5px 6px;
+    background: var(--face);
+    box-shadow: var(--up);
+    white-space: nowrap;
+  }
+
+  footer button {
+    padding: 5px 12px;
+  }
+
+  footer button:active {
+    background: #eee;
+    box-shadow: var(--down);
+  }
+
+  .tasks-bar,
+  .taskbar,
+  .tools {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+  }
+
+  /* Takes the free width. If even that is too narrow, it scrolls. */
+  .taskbar {
+    flex: 1 1 auto;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  /* Names of windows are short and never cut. */
+  .taskbar button {
+    flex: none;
+    height: 30px;
+    font-weight: bold;
+    text-align: left;
+  }
+
+  /* The title of a session can be long and gives way. */
+  .taskbar #panel-restore {
+    flex: 0 1 auto;
+    min-width: 60px;
+    max-width: 240px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* Inside the button, where scrolling does not clip it. */
+  .taskbar button:focus-visible {
+    outline-offset: -3px;
+  }
+
+  #next {
+    background: #ffdf61;
+    font-weight: bold;
+  }
+
+  #next:hover {
+    background: #ddd;
+  }
+
+  #in,
+  #out {
+    font: bold 18px/18px Arial;
+  }
+
+  #key,
+  #clock {
+    height: 30px;
+    padding: 6px 11px;
+    box-shadow: var(--down);
+    font-size: 13px;
+  }
+
+  #key {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 5px;
+  }
+
+  #key span {
+    color: #0754d6;
+  }
+
+  #key i {
+    color: #d84411;
+    font-style: normal;
+  }
+
+  #clock {
+    justify-self: end;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* Help */
+  dialog {
+    width: min(390px, 95vw);
+    padding: 4px;
+    border: 0;
+    background: var(--face);
+    color: black;
+    box-shadow:
+      var(--up),
+      4px 4px #0007;
+  }
+
+  dialog section {
+    padding: 14px;
+  }
+
+  dialog p {
+    margin: 1em 0;
+  }
+
+  dialog section button {
+    display: block;
+    width: 82px;
+    margin: auto;
+    padding: 5px 12px;
+  }
+
+  @media (max-width: 930px) {
+    nav > :is(button, a),
+    #lenses button {
+      padding: 5px 7px;
+      font-size: 12px;
+    }
+  }
+
+  /* Open windows get a row of their own above the map tools. */
+  @media (max-width: 900px) {
+    footer {
+      grid-template-rows: auto;
+      align-content: space-between;
+    }
+
+    &:has(.taskbar button:not([hidden])) .tasks-bar {
+      grid-column: 1 / -1;
+    }
+
+    .tools {
+      grid-column: 2;
+    }
+  }
+
+  @media (max-width: 850px) {
+    #key {
+      display: none;
+    }
+  }
+
+  @media (max-width: 680px) {
+    /* The status only takes a row while something is wrong. */
+    &:has(#clock[data-problem]) {
+      --status: 28px;
+    }
+
+    header {
+      font-size: 12px;
+    }
+
+    nav {
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    nav .space {
+      display: none;
+    }
+
+    nav > :is(button, a) {
+      padding: 4px 6px;
+    }
+
+    #lenses {
+      justify-content: center;
+      width: 100%;
+    }
+
+    #lenses button {
+      padding: 4px 5px;
+    }
+
+    #lenses button::before {
+      width: 6px;
+      height: 6px;
+      margin-right: 4px;
+    }
+
+    #tags .place {
+      padding: 2px 4px;
+      font-size: 10px;
+    }
+
+    .title h1 {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    footer {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    footer button {
+      padding: 6px 9px;
+      font-size: 12px;
+    }
+
+    .tasks-bar {
+      width: 100%;
+    }
+
+    #clock {
+      order: -1;
+      width: 100%;
+      height: 24px;
+      padding: 4px 8px;
+      font-size: 11px;
+    }
+
+    #clock:not([data-problem]) {
+      display: none;
+    }
+  }
+
+  @media (max-width: 430px) {
+    .tools {
+      gap: 2px;
+    }
+
+    .tools button {
+      padding: 6px 7px;
+    }
+  }
+
+  @media (pointer: coarse) {
+    .control {
+      width: 36px;
+      height: 32px;
+    }
+  }
+
+  @media (forced-colors: active) {
+    button,
+    header,
+    footer,
+    aside,
+    dialog {
+      border: 1px solid;
+    }
+  }
+}
+
+@keyframes city-work {
+  50% {
+    transform: translateY(-3px) rotate(-5deg);
+  }
+}

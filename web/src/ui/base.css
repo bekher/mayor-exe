@@ -1,0 +1,79 @@
+:root {
+  /* Surfaces and bevels */
+  --face: #e1e8f0;
+  --bar: linear-gradient(90deg, #000080, #0b66a4);
+  --up:
+    inset -1px -1px #162339, inset 1px 1px white, inset -2px -2px #8595a8,
+    inset 2px 2px #f5f9ff;
+  --down:
+    inset 1px 1px #738399, inset -1px -1px white, inset 2px 2px #25384c,
+    inset -2px -2px #cfdae6;
+
+  /* Type */
+  --ui: Tahoma, Arial, sans-serif;
+  --text: system-ui, sans-serif;
+  --mono: ui-monospace, Menlo, monospace;
+
+  /* Colours */
+  --ink: #172641;
+  --muted: #46566e;
+  --link: #164895;
+  --line: #dfe6f1;
+  --focus: #000080;
+}
+
+*,
+::before,
+::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: #087c80;
+  color: var(--ink);
+  font: 15px/1.5 var(--text);
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+a {
+  color: var(--link);
+}
+
+small {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+[hidden] {
+  display: none !important;
+}
+
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 1px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}

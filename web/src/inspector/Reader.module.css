@@ -1,0 +1,160 @@
+.reader {
+  min-width: 0;
+  margin: 14px 0;
+  background: white;
+  color: #192a41;
+  box-shadow: 0 0 0 1px #a3b4cc;
+}
+
+/* Expanded, it is a dialog over the whole window. */
+.reader[data-wide='true'] {
+  position: fixed;
+  inset: 4vh 4vw;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  box-shadow:
+    0 0 0 4px var(--face),
+    0 0 0 100vmax #001127aa;
+}
+
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.tools button {
+  padding: 4px 9px;
+  font-size: 12px;
+}
+
+.notice {
+  padding: 7px 18px;
+  background: #fff3d6;
+  color: #6b3a00;
+  font-size: 14px;
+}
+
+.notice:empty {
+  padding: 0;
+}
+
+/* Messages */
+.transcript {
+  height: clamp(260px, 44dvh, 650px);
+  padding: 18px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  overflow-anchor: none;
+  font: 15px/1.6 var(--text);
+  overflow-wrap: anywhere;
+}
+
+[data-wide='true'] .transcript {
+  flex: 1;
+  height: auto;
+  min-height: 0;
+  padding-inline: max(18px, calc(50% - 420px));
+}
+
+.transcript:focus-visible {
+  outline-offset: -3px;
+}
+
+.transcript > * {
+  margin: 0 0 16px;
+}
+
+.user {
+  padding: 10px 12px;
+  border-left: 3px solid #397cc2;
+  background: #eff6ff;
+}
+
+.assistant,
+.tool {
+  min-width: 0;
+}
+
+.byline {
+  color: #00604d;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.user .byline {
+  color: #174e99;
+}
+
+.tool .byline {
+  color: #55657c;
+  font-weight: 400;
+}
+
+/* Rendered Markdown */
+.transcript :is(h1, h2, h3, h4, h5, h6, p, ul, ol, pre, blockquote) {
+  margin: 7px 0;
+}
+
+.transcript :is(h1, h2, h3, h4, h5, h6) {
+  color: #13223a;
+  font: bold 1em/1.5 var(--text);
+}
+
+.transcript :is(ul, ol) {
+  padding-left: 22px;
+}
+
+.transcript a {
+  color: #174e99;
+  text-decoration: underline;
+}
+
+.transcript :is(code, pre) {
+  background: #f2f5fa;
+  color: #48377c;
+  font: 13px/1.55 var(--mono);
+}
+
+.transcript pre {
+  padding: 12px;
+  overflow: auto;
+  overflow-wrap: normal;
+}
+
+.transcript blockquote {
+  padding-left: 10px;
+  border-left: 3px solid #8fa4c0;
+}
+
+.transcript table {
+  display: block;
+  max-width: 100%;
+  margin: 12px 0;
+  overflow-x: auto;
+  border-collapse: collapse;
+}
+
+.transcript :is(th, td) {
+  min-width: 8em;
+  padding: 5px 9px;
+  border: 1px solid #c6d0df;
+  text-align: left;
+  overflow-wrap: normal;
+}
+
+.transcript th {
+  background: #edf3fb;
+}
+
+@media (max-width: 750px) {
+  .transcript {
+    padding: 12px;
+  }
+
+  .reader[data-wide='true'] {
+    inset: 8px;
+  }
+}

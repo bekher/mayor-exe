@@ -1,0 +1,132 @@
+.inspector {
+  overflow-wrap: anywhere;
+}
+
+.inspector small {
+  display: block;
+}
+
+/* Project, state and title */
+.heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin-bottom: 4px;
+}
+
+.state {
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.state[data-state='failed'] {
+  color: #a2331d;
+}
+
+.state[data-state='decide'] {
+  color: #175b83;
+}
+
+.state[data-state='quiet'] {
+  color: #7a4a0c;
+}
+
+.state[data-state='running'] {
+  color: #07603b;
+}
+
+.title {
+  margin: 6px 0 12px;
+  font: 650 clamp(18px, 1.6vw, 25px)/1.25 var(--text);
+  letter-spacing: -0.02em;
+}
+
+/* Background tasks */
+.tasks {
+  margin: 8px 0;
+  padding: 10px 12px;
+  border-left: 4px solid #13804b;
+  background: #e3f9e8;
+  color: #103b2c;
+  font-size: 14px;
+}
+
+.tasks[data-quiet='true'] {
+  border-color: #a87b2b;
+  background: #f6f1e4;
+  color: #4a3410;
+}
+
+.tasks ul,
+.pulls ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tasks li {
+  margin-top: 6px;
+}
+
+.tasks small {
+  color: inherit;
+}
+
+/* Pull requests */
+.pulls {
+  margin: 8px 0;
+}
+
+.pulls li {
+  margin-bottom: 6px;
+  padding: 8px 12px;
+  border-left: 4px solid #13745c;
+  background: #e5f6f1;
+}
+
+.pulls :is(a, li > b) {
+  display: block;
+  margin: 2px 0;
+  font-weight: 600;
+}
+
+.pulls small {
+  color: #075840;
+}
+
+.freshness {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+/* Evidence, reply form and actions */
+.meta small {
+  margin: 4px 0;
+}
+
+.footer {
+  position: sticky;
+  bottom: 0;
+  padding: 0 6px;
+  background: var(--face);
+  box-shadow: 0 -1px #8595a8;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 0;
+}
+
+.command {
+  display: block;
+  width: 100%;
+  padding: 8px;
+  background: #f2f5fa;
+  font: 13px/1.5 var(--mono);
+  user-select: all;
+}

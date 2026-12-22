@@ -1,0 +1,41 @@
+node_modules/
+dist/
+.city/
+.env
+.env.*
+!.env.example
+.DS_Store
+
+# Local databases and their -journal, -wal and -shm files
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+*.db
+*.db-*
+
+# Credentials of command line tools
+.npmrc
+.netrc
+.git-credentials
+.credentials.json
+auth.json
+hosts.yml
+*.pem
+*.key
+*.p12
+
+# Local agent transcripts
+*.jsonl
+
+# Machine-specific credentials, agent settings and diagnostic logs
+.aws/
+.ssh/
+.codex/
+.claude/
+.envrc
+*.log
+*.pfx
+*.jks
+*.mobileprovision
+*.keystore

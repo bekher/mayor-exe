@@ -1,0 +1,451 @@
+/* The inspector of the City Map. More compact than the one in the Desk. */
+.city {
+  aside {
+    position: fixed;
+    top: 88px;
+    right: 18px;
+    z-index: 4;
+    width: min(365px, 38vw);
+    max-height: calc(100dvh - 175px - var(--tasks));
+    padding: 4px 12px 12px;
+    overflow: auto;
+    background: var(--face);
+    box-shadow:
+      var(--up),
+      4px 4px #0007;
+    font-size: 12.6px;
+    overflow-wrap: anywhere;
+  }
+
+  aside:focus {
+    outline: none;
+  }
+
+  /* Keeps its size and scroll positions for the way back, unlike display:none. */
+  aside[data-minimized] {
+    visibility: hidden;
+  }
+
+  aside > .title {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    flex: none;
+    margin: 0 -8px 10px;
+    font-size: 14px;
+  }
+
+  #panel-content {
+    display: contents;
+  }
+
+  /* Text */
+  aside h2 {
+    margin: 10px 0;
+    font: bold 17px/1.2 Arial;
+  }
+
+  aside h3 {
+    margin: 1em 0;
+    font-size: 1.17em;
+    font-weight: bold;
+  }
+
+  aside p {
+    margin: 1em 0;
+    color: #111;
+  }
+
+  aside small {
+    display: block;
+    margin: 8px 0;
+    font-size: 11px;
+  }
+
+  aside a {
+    display: inline-block;
+    margin: 6px 8px 8px 0;
+    color: #164895;
+  }
+
+  aside button {
+    margin: 3px 4px 3px 0;
+    padding: 5px 12px;
+  }
+
+  aside .control {
+    margin: 0;
+    padding: 0;
+  }
+
+  /* Rosters */
+  aside .row {
+    display: block;
+    width: 100%;
+    margin: 7px 0;
+    padding: 10px;
+    background: white;
+    box-shadow: var(--down);
+    text-align: left;
+    overflow-wrap: anywhere;
+  }
+
+  aside .row small {
+    margin-bottom: 3px;
+    color: #000080;
+    font-weight: bold;
+  }
+
+  aside .row:hover {
+    background: navy;
+    color: white;
+  }
+
+  aside .row:hover small {
+    color: white;
+  }
+
+  .activity {
+    display: block;
+    width: fit-content;
+    margin: 6px 0 0;
+    padding: 3px 6px;
+    background: #c6f7cc;
+    color: #07603b;
+    font: bold 12px system-ui;
+  }
+
+  /* One session. The evidence scrolls, the reply form and actions stay visible. */
+  aside:has(.inspector-body):not([hidden]) {
+    display: flex;
+    flex-direction: column;
+    height: calc(100dvh - 150px - var(--tasks));
+    max-height: calc(100dvh - 150px - var(--tasks));
+    padding-bottom: 6px;
+    overflow: visible;
+  }
+
+  aside:has(.inspector-body) > .title {
+    margin-bottom: 5px;
+  }
+
+  .inspector-body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+    padding: 2px 6px 8px;
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+
+  .inspector-body > * {
+    flex: none;
+    min-width: 0;
+  }
+
+  .inspector-body button[aria-expanded='true'] {
+    box-shadow: var(--down);
+  }
+
+  .inspector-body h2 {
+    margin: 3px 0 4px;
+  }
+
+  aside .tasks {
+    padding: 10px 12px;
+    border-left: 4px solid #13804b;
+    background: #e3f9e8;
+    color: #103b2c;
+    font: 12.6px/1.4 system-ui;
+  }
+
+  .tasks > div {
+    margin-top: 6px;
+  }
+
+  aside .tasks small {
+    margin: 1px 0;
+    color: #356048;
+  }
+
+  .session-actions {
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 5px;
+    padding: 8px 0 4px;
+    border-top: 2px groove white;
+  }
+
+  .session-actions :is(a, button) {
+    max-width: 100%;
+    margin: 0;
+    padding: 7px 9px;
+    font: 11.7px Arial;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .session-actions code {
+    max-height: 60px;
+    overflow: auto;
+    user-select: all;
+  }
+
+  /* Reply form */
+  .composer {
+    display: grid;
+    flex: none;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: stretch;
+    gap: 5px 7px;
+    padding: 7px 0;
+    border-top: 2px groove white;
+  }
+
+  .composer textarea {
+    min-width: 0;
+    padding: 7px;
+    border: 0;
+    background: #fff;
+    color: #131d2c;
+    box-shadow: var(--down);
+    font: 13px/1.4 system-ui;
+    resize: none;
+  }
+
+  .composer textarea:focus {
+    outline: 2px solid navy;
+    outline-offset: -2px;
+  }
+
+  .composer button {
+    margin: 0;
+    padding: 6px 13px;
+    font: bold 12px Arial;
+  }
+
+  .composer button:enabled {
+    background: navy;
+    color: white;
+  }
+
+  .composer button:enabled:hover {
+    background: #1c3fa8;
+  }
+
+  .composer button:disabled {
+    color: #616161;
+    cursor: default;
+  }
+
+  .composer small {
+    grid-column: 1 / -1;
+    margin: 0;
+    color: #222;
+  }
+
+  /* Conversation */
+  .reader {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 156px;
+    margin: 7px 0 2px;
+    background: #101620;
+    color: #e8edf6;
+    box-shadow: 0 0 0 1px #27344a;
+  }
+
+  .reader-bar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 10px;
+    background: #253347;
+    color: #fff;
+    font: bold 11.7px system-ui;
+    --focus: white;
+  }
+
+  .reader-bar span {
+    margin-right: auto;
+  }
+
+  .reader-bar button:not(.control) {
+    margin: 0;
+    padding: 4px 7px;
+    font: 11px system-ui;
+  }
+
+  .transcript {
+    flex: 1;
+    min-height: 0;
+    padding: 12px;
+    overflow: auto;
+    overflow-anchor: none;
+    overscroll-behavior: contain;
+    font:
+      11.7px/1.55 ui-monospace,
+      Menlo,
+      monospace;
+    white-space: normal;
+    user-select: text;
+    --focus: #ffdd28;
+  }
+
+  .transcript:focus-visible {
+    outline-offset: -3px;
+  }
+
+  .reader.wide {
+    position: fixed;
+    inset: 4vh 4vw;
+    z-index: 20;
+    margin: 0;
+    box-shadow:
+      0 0 0 4px var(--face),
+      0 0 0 100vmax #001127aa;
+  }
+
+  aside:has(.reader.wide) {
+    z-index: 8;
+  }
+
+  .wide .reader-bar {
+    padding: 4px 6px 4px 10px;
+    background: var(--bar);
+  }
+
+  .wide .control {
+    width: 26px;
+    height: 24px;
+  }
+
+  .wide .transcript {
+    padding: 20px max(18px, 4vw);
+    font-size: 12.6px;
+  }
+
+  .transcript > div {
+    margin: 0 0 16px;
+  }
+
+  .transcript .user {
+    padding: 10px 12px;
+    border-left: 3px solid #84b6ff;
+    background: #283448;
+  }
+
+  .transcript .byline {
+    color: #85dfc1;
+    font-size: 11px;
+    font-weight: 600;
+  }
+
+  .transcript .user .byline {
+    color: #a6ceff;
+  }
+
+  .transcript .tool .byline {
+    color: #a3b0c3;
+    font-weight: 400;
+  }
+
+  /* Markdown */
+  .transcript :is(h1, h2, h3, h4, h5, h6, p, ul, ol, pre, blockquote) {
+    margin: 7px 0;
+    color: inherit;
+    font: inherit;
+  }
+
+  .transcript :is(h1, h2, h3, h4, h5, h6, strong, b) {
+    color: white;
+    font:
+      bold 1em/1.5 ui-monospace,
+      Menlo,
+      monospace;
+  }
+
+  .transcript :is(ul, ol) {
+    padding-left: 22px;
+  }
+
+  .transcript a {
+    display: inline;
+    margin: 0;
+    padding: 0;
+    background: none;
+    color: #97beff;
+    box-shadow: none;
+    text-decoration: underline;
+  }
+
+  .transcript code {
+    display: inline;
+    background: #080e18;
+    color: #e6c1ff;
+    font: inherit;
+  }
+
+  .transcript pre {
+    padding: 12px;
+    overflow: auto;
+    background: #080e18;
+  }
+
+  .transcript blockquote {
+    padding-left: 10px;
+    border-left: 3px solid #5b7398;
+  }
+
+  .transcript table {
+    display: block;
+    max-width: 100%;
+    margin: 12px 0;
+    overflow-x: auto;
+    border-collapse: collapse;
+  }
+
+  .transcript :is(th, td) {
+    min-width: 8em;
+    padding: 5px 9px;
+    border: 1px solid #536178;
+    text-align: left;
+    overflow-wrap: normal;
+  }
+
+  .transcript th {
+    background: #293a52;
+  }
+
+  @media (min-width: 651px) {
+    aside:has(.reader) {
+      width: min(530px, 46vw);
+    }
+  }
+
+  /* A sheet above the bottom bar. */
+  @media (max-width: 680px) {
+    aside {
+      bottom: calc(48px + var(--tasks) + var(--status));
+    }
+  }
+
+  @media (max-width: 650px) {
+    aside {
+      top: auto;
+      left: 6px;
+      width: calc(100% - 12px);
+      max-height: 43dvh;
+    }
+
+    aside:has(.inspector-body):not([hidden]) {
+      height: 62dvh;
+      max-height: 62dvh;
+    }
+  }
+}

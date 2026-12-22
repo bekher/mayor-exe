@@ -1,0 +1,26 @@
+.composer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 5px 7px;
+  padding: 7px 0;
+}
+
+.composer textarea {
+  resize: none;
+  font: 14px/1.4 var(--text);
+}
+
+.composer button:enabled {
+  background: navy;
+  color: white;
+  font-weight: bold;
+}
+
+/* Outranks the shared light hover, which would hide the white label. */
+.composer button:enabled:hover:not(:active) {
+  background: #1c3fa8;
+}
+
+.composer small {
+  grid-column: 1/-1;
+}

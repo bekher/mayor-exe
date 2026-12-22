@@ -1,0 +1,111 @@
+.bar {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  min-height: 32px;
+  padding: 4px 4px 4px 9px;
+  background: var(--bar);
+  color: white;
+  font: bold 13px/1.4 var(--ui);
+  --focus: white;
+}
+
+/* The narrow district window scrolls. Its bar stays, below the expanded reader. */
+.bar:has(h1) {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+
+/* Title and demo marker */
+.caption {
+  display: flex;
+  flex: 1 1 min-content;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 12px;
+}
+
+.title {
+  margin: 0;
+  font: inherit;
+  white-space: nowrap;
+}
+
+.title:is(h1)::before {
+  content: '';
+  display: inline-block;
+  width: 16px;
+  height: 14px;
+  margin-right: 7px;
+  vertical-align: -1px;
+  background:
+    repeating-linear-gradient(0deg, transparent 0 2px, #182b45 2px 3px),
+    repeating-linear-gradient(90deg, #ffe57c 0 2px, #14394c 2px 3px);
+  clip-path: polygon(0 100%, 0 30%, 32% 30%, 32% 0, 70% 0, 70% 48%, 100% 48%, 100% 100%);
+}
+
+/* Links */
+.bar nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+
+.bar a {
+  color: white;
+}
+
+/* Minimize and close */
+.controls {
+  display: flex;
+  flex: none;
+  gap: 2px;
+}
+
+.control {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: var(--face);
+  color: #14233c;
+  box-shadow: var(--up);
+  cursor: pointer;
+}
+
+.control:hover {
+  background: #eff5ff;
+}
+
+.control:active {
+  background: white;
+  box-shadow: var(--down);
+}
+
+@media (max-width: 750px) {
+  /* The controls stay next to the title. Links move below. */
+  .bar nav {
+    order: 1;
+    flex-basis: 100%;
+    padding-bottom: 2px;
+  }
+}
+
+@media (max-width: 750px), (pointer: coarse) {
+  .control {
+    width: 40px;
+    height: 40px;
+  }
+}
+
+@media (forced-colors: active) {
+  .control {
+    border: 1px solid;
+  }
+}
