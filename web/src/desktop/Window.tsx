@@ -11,6 +11,8 @@ interface Props {
   app: AppId;
   view: ComponentType;
   active: boolean;
+  /** Under the boot screen. */
+  covered: boolean;
   onMinimize(app: AppId): void;
   onClose(app: AppId): void;
   onFocus(app: AppId, element: HTMLElement): void;
@@ -22,6 +24,7 @@ export function Window({
   app,
   view: View,
   active,
+  covered,
   onMinimize,
   onClose,
   onFocus,
@@ -54,7 +57,7 @@ export function Window({
       aria-label={title}
       className={css.window}
       data-minimized={!active}
-      inert={!active}
+      inert={!active || covered}
       tabIndex={-1}
       onFocus={(e) => {
         // The title bar's own buttons are not a place to come back to.

@@ -18,6 +18,17 @@ export interface CityEngine {
   dispose(): void;
 }
 
+/** The numbers on the map, for the welcome above it. */
+export interface CityCounts {
+  open: number;
+  districts: number;
+  working: number;
+  needsYou: number;
+}
+
+/** Called when the numbers have changed. Null when there is no first answer. */
+export type OnCounts = (counts: CityCounts | null) => void;
+
 interface Lens {
   name: string;
   matches(t: SessionView): boolean;
@@ -37,7 +48,7 @@ const BARS = 140;
 const narrow = () => innerWidth <= 650;
 
 /** @param root The element that contains the chrome of `CityMap`. */
-export function startCity(root: HTMLElement): CityEngine {
+export function startCity(root: HTMLElement, onCounts?: OnCounts): CityEngine {
   const map = part(root, '#map', HTMLElement);
   const scene = part(root, '#scene', SVGElement);
   const inspector = part(root, '#panel', HTMLElement);
@@ -62,6 +73,7 @@ export function startCity(root: HTMLElement): CityEngine {
   let link: string | null = null;
   let resolved = false;
   let drawnFor = '';
+  let reported = '';
 
   const reader = createReader(() => active);
   const panel = createPanel(content, reader, {
@@ -82,6 +94,7 @@ export function startCity(root: HTMLElement): CityEngine {
       clock.textContent = text;
       clock.title = title;
       clock.toggleAttribute('data-problem', problem);
+      if (problem && !data.ready) report(null);
     },
   });
   const motion = part(root, '#motion', HTMLButtonElement);
@@ -173,7 +186,21 @@ export function startCity(root: HTMLElement): CityEngine {
     next.textContent = count ? 'Next · ' + count + ' need you' : 'All clear';
     part(root, '#demo', HTMLElement).hidden = !data.demo;
     drawLenses();
+    if (data.ready && onCounts)
+      report({
+        open: sessions.length,
+        districts: new Set(sessions.map((t) => t.i)).size,
+        working: sessions.filter(working).length,
+        needsYou: count,
+      });
     return changed;
+  }
+
+  function report(counts: CityCounts | null) {
+    const current = JSON.stringify(counts);
+    if (current === reported) return;
+    reported = current;
+    onCounts?.(counts);
   }
 
   const lensButtons = LENSES.map((entry) =>

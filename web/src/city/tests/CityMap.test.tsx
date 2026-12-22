@@ -4,7 +4,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { preprocessCSS, resolveConfig } from 'vite';
 import { afterEach, beforeEach, expect, onTestFinished, test, vi } from 'vitest';
 import type { Session, Snapshot } from '../../../../shared/contracts.ts';
-import { PREFERENCES_KEY } from '../../../../shared/sessions.ts';
+import { PREFERENCES_KEY } from '../../live/edition.ts';
 import { CityMap } from '../CityMap.tsx';
 
 const at = Date.now() - 120000;

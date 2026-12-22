@@ -1,0 +1,116 @@
+/* Both float above the windows (50) and below the boot screen (100). */
+.ring,
+.card {
+  position: fixed;
+  z-index: 60;
+}
+
+/* The card keeps its width wherever it goes, so placing it cannot change its height. */
+.card {
+  width: min(340px, 100vw - 16px);
+  max-height: calc(100dvh - 16px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  box-shadow:
+    var(--up),
+    4px 4px #0007;
+}
+
+.card:focus {
+  outline: none;
+}
+
+.body {
+  display: grid;
+  gap: 10px;
+  padding: 10px 11px 9px;
+  font: 14px/1.45 var(--text);
+}
+
+.body h2 {
+  margin: 1px 0 4px;
+  font: bold 16px/1.3 var(--ui);
+}
+
+.hint,
+.done {
+  margin-top: 7px;
+  padding: 5px 9px;
+  border-left: 4px solid navy;
+  background: #f5f9ff;
+}
+
+.done {
+  border-color: #13804b;
+  background: #e3f9e8;
+  color: #07603b;
+  font-weight: bold;
+}
+
+.buttons {
+  display: flex;
+  gap: 5px;
+}
+
+.buttons :first-child {
+  margin-right: auto;
+}
+
+.buttons [aria-disabled='true'] {
+  color: #5a6472;
+  cursor: default;
+}
+
+.buttons .next {
+  min-width: 76px;
+  font-weight: bold;
+}
+
+/* Two colours, so it shows on light windows and on the dark water alike. */
+.ring {
+  border: 3px solid #ffdd28;
+  box-shadow:
+    0 0 0 2px #000080,
+    inset 0 0 0 1px #000080;
+  pointer-events: none;
+  animation: ring 0.9s 3 ease-in-out;
+}
+
+@keyframes ring {
+  50% {
+    border-color: white;
+    box-shadow:
+      0 0 0 6px #000080,
+      inset 0 0 0 1px #000080;
+  }
+}
+
+/* As wide as the screen, and without its title bar. The inspector leaves little height. */
+@media (max-width: 650px) {
+  .card {
+    width: calc(100vw - 16px);
+  }
+
+  .card > :not(.body) {
+    display: none;
+  }
+
+  .body {
+    gap: 7px;
+    padding: 7px 9px;
+    line-height: 1.35;
+  }
+}
+
+@media (pointer: coarse) {
+  .body button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
+@media (forced-colors: active) {
+  .ring {
+    border-color: Highlight;
+  }
+}

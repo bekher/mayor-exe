@@ -512,10 +512,23 @@
     margin: 1em 0;
   }
 
-  dialog section button {
-    display: block;
-    width: 82px;
-    margin: auto;
+  dialog p a {
+    padding: 0;
+    background: none;
+    color: #164895;
+    box-shadow: none;
+    text-decoration: underline;
+  }
+
+  dialog .choices {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 5px;
+  }
+
+  dialog .choices button {
+    min-width: 82px;
     padding: 5px 12px;
   }
 
@@ -592,10 +605,21 @@
       font-size: 10px;
     }
 
-    .title h1 {
+    /* The name gives way first, then the end of the demo marker, and never a control. */
+    .title h1,
+    .demo {
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
+    }
+
+    .title h1 {
+      flex-shrink: 100;
+    }
+
+    .demo {
+      flex-shrink: 1;
+      min-width: 56px;
     }
 
     footer {

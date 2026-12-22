@@ -1,6 +1,6 @@
 import MarkdownIt from 'markdown-it';
 import type { RendererRule } from 'markdown-it';
-import type { History, Provider } from '../../shared/contracts.ts';
+import type { History, Provider } from '../contracts.ts';
 import { partsOf, timeOf, type LogRow } from './records.ts';
 
 /** A visible message before rendering, or a run of tool calls by name. */

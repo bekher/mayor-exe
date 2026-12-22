@@ -1,12 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { Snapshot } from '../../../shared/contracts.ts';
-import {
-  PREFERENCES_KEY,
-  toViews,
-  type Preferences,
-  type SessionView,
-} from '../../../shared/sessions.ts';
+import { toViews, type Preferences, type SessionView } from '../../../shared/sessions.ts';
 import { fetchSnapshot } from './api.ts';
+import { PREFERENCES_KEY, PUBLIC_DEMO } from './edition.ts';
 
 export function readPreferences(): Preferences {
   try {
@@ -116,7 +112,9 @@ export function useCity({ pulls = false, active = true }: Options = {}): City {
   const seen = snapshot && new Date(snapshot.scannedAt).toLocaleTimeString();
   const status = !snapshot
     ? failed
-      ? 'Offline · run npm start'
+      ? PUBLIC_DEMO
+        ? 'Not running · reload the page'
+        : 'Offline · run npm start'
       : 'Connecting…'
     : !connected
       ? 'Disconnected · last seen ' + seen

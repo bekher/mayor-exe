@@ -6,14 +6,25 @@ gh (opt-in) ────> pulls.ts ──────────────┼
 .city journal <─> journal.ts ────────────┘                        Work Desk and 3D district as windows
 ```
 
+The public demo has no left-hand side. A fictional city in the page takes the place of `/api`:
+
 ```
-server.ts            start command: settings, port, --demo
+fictional story ──> demo/world.ts ──> demo/api.ts ──> the same desktop
+```
+
+```
+server.ts            start command: settings, port, --launch, --demo
 server/              HTTP service, settings, journal, pull requests
-  sessions/          provider logs, conversations, replies
-  demo/              fictional logs and the demo service
+  sessions/          provider logs, replies
+  demo/              writes fictional logs and starts the demo service
 shared/              contracts and rules used by the server and the browser
+  logs/              from log records to status, conversation and PR matches
+  demo/              the fictional sessions and pull requests
 web/*.html           one address per view; all three start the same desktop
 web/src/desktop/     windows, taskbar entries, addresses
+web/src/launch/      boot screen, welcome, guided tour
+web/src/live/        API client of the local service, polling
+web/src/demo/        its stand-in for the public demo
 web/src/city/        City Map: map, inspector, traffic
   art/               pixel sprites drawn in code
 web/src/             desk, briefing, district, and their shared parts
@@ -35,22 +46,39 @@ Browser tests sit next to the code in `web/src`.
 | `server/pulls.ts` | One fixed read-only GitHub query and PR matching with evidence. |
 | `server/journal.ts` | SQLite event journal, check-in time, observation gaps. |
 | `server/sessions/observer.ts` | Reads Codex and Claude logs into sessions, bounded histories and journal events. |
-| `server/sessions/records.ts` | Shapes of the untrusted provider files. Fields stay `unknown` until checked. |
+| `shared/logs` | Shapes of the untrusted provider records, whose fields stay `unknown` until checked, and the pure rules that turn them into status, conversation, safe HTML and PR matches. |
 | `server/sessions/replies.ts` | The only code that sends anything to an agent. |
 | `server/demo` | Fictional provider logs and PRs, fed through the real observer. |
 | `web/src/desktop` | Decides from the path which window is in front, and keeps minimized ones mounted. |
 | `web/src/city` | City Map. React renders the frame once. Plain TypeScript owns the camera, markers, inspector and traffic. |
 | `web/src/live` | API client, and the polling hook of the two windows. |
+| `web/src/demo` | Answers the same calls in the public demo, from a story and the visitor's browser storage. |
+| `web/src/launch` | When to greet, boot screen, welcome with counts from the current snapshot, tour. |
 | `web/src/inspector` | Reader, session details and reply composer, shared by the Desk (without replies) and the 3D district. |
 | `web/src/district` | 3D window. React owns panels. `renderer/renderer.ts` owns camera, animation, picking and visibility. |
 
 Node runs the server's TypeScript directly by stripping the types, so imports name `.ts` files and only erasable syntax is allowed. The browser code is bundled by Vite. `npm run typecheck` checks both sides against the contracts.
 
+## Modes
+
+| Command | Data | Served by | Greeting |
+| --- | --- | --- | --- |
+| `npm start` | real sessions | local service, `dist/` | none |
+| `npm run launch` | real sessions | local service, `dist/` | boot, then map |
+| `npm run demo` | fictional logs through the real observer | local service, `dist/` | none |
+| `npm run build:pages` | fictional city in the browser | any static host, `dist-pages/` | boot, welcome |
+
+**Launch.** The service adds `data-launch="<start time>"` to the `<html>` tag of the pages it sends. That is its only difference from `npm start`. An attribute needs no inline script, no extra request and no exception in the policy. `web/src/launch/mode.ts` decides once per page load whether to greet: only on the map's own address without a session, and once per tab for each start.
+
+**Public demo.** `vite.pages.config.ts` extends the normal build and replaces two modules: `live/api.ts` with `demo/api.ts`, which has the same types, and `live/edition.ts` with `demo/edition.ts`. Everything above that line is the same code. `PUBLIC_DEMO` is a constant in each build, so the bundler drops copy and links that only make sense locally. The build stops if a module from `server/` or a replaced module is bundled, looks for no `.env` file, and writes a content security policy into each page that blocks fetch and WebSocket connections.
+
+The fictional city is a pure function of the time its story began, the time now and the replies typed so far. It has no timers, so the map, the windows and a reload all see the same city. A second tab does too, apart from the replies, which stay in their tab. It produces provider log records and reads them with the code in `shared/logs/`, which the local observer uses too. Replies go through the same Markdown rendering, with embedded HTML disabled.
+
 ## Windows
 
 The City Map is the desktop itself. The Desk and the 3D district cover it as maximized windows, one in front at a time. The path names the window in front (`/`, `/desk.html`, `/district.html`), and the view in front owns the rest of the address. The desktop turns links between views into history entries, so Back and Forward work, and any address also opens directly.
 
-A minimized window stays mounted, inert and out of sight, which keeps its selection, search, drafts and scroll position without storing them anywhere. While it is minimized or, for the map, covered, a view must not poll, animate, react to page-wide keys or write the address. `useWindow()` in `web/src/desktop/window.ts` tells it. Closing unmounts it. When a view comes back, a session or `#briefing` in the address wins. Without one, the view writes its present state back. Addresses hold session IDs and district names, never search text or conversation content.
+A minimized window stays mounted, inert and out of sight, which keeps its selection, search, drafts and scroll position without storing them anywhere. While it is minimized or, for the map, covered, a view must not poll, animate, react to page-wide keys or write the address. `useWindow()` in `web/src/desktop/window.ts` tells it. Closing unmounts it. When a view comes back, a session, `#briefing` or the Desk's `#queue` in the address wins. Without one, the view writes its present state back. Addresses hold session IDs and district names, never search text or conversation content.
 
 ## Rules worth keeping
 
@@ -59,6 +87,7 @@ A minimized window stays mounted, inert and out of sight, which keeps its select
 - **Reads and commands are separate.** Every GET is free of side effects on agents. The two POST routes are `/api/reply` and `/api/checkpoint`. Neither is retried automatically.
 - **Stable identities.** Sessions use provider plus thread ID, child tasks the agent ID, PRs their URL. Journal events are unique by session, kind and provider timestamp, so rereading a log after a restart adds nothing.
 - **Scope applies when reading.** Each journal row, including PRs, keeps the session, provider and directory it came from. Reads filter by the projects and providers watched now, and leave out PRs unless a current GitHub read confirms their account.
+- **The tour never acts.** It opens views and points at controls. Replies, snoozes and check-ins are left to the person.
 - **One browser policy.** No page allows inline scripts, inline styles, frames or other origins. The server only sends the three pages and the files Vite wrote to `dist/assets`, looked up by name. Nothing else in the project has an address.
 
 ## Briefing coverage
@@ -90,4 +119,4 @@ One desktop check in a 1280 × 720 in-app browser used synthetic working session
 | 50 | 8.3 ms | 9.7 ms | 0.6 ms | 16 |
 | 200 | 8.3 ms | 9.5 ms | 0.9 ms | 16 |
 
-Phone measurements, memory profiling and a controlled comparison with the 2D renderer remain open. The server only listens on this computer and should not be forwarded, so a phone test needs its own demo-only setup, which is not provided here. Browser touch emulation covers the gestures but not performance.
+Phone measurements, memory profiling and a controlled comparison with the 2D renderer remain open. The server only listens on this computer and should not be forwarded, so test on a phone with the static public demo, which has no crowd option. Browser touch emulation covers the gestures but not performance.

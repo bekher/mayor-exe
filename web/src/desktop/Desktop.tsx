@@ -8,6 +8,10 @@ import {
   type LazyExoticComponent,
 } from 'react';
 import { CityMap } from '../city/CityMap.tsx';
+import type { CityCounts } from '../city/engine.ts';
+import { Launch, type Stage } from '../launch/Launch.tsx';
+import { canReplay, shouldGreet } from '../launch/mode.ts';
+import { PUBLIC_DEMO } from '../live/edition.ts';
 import { APPS, appAt, HOME, type AppId } from './routes.ts';
 import { Window } from './Window.tsx';
 import css from './Desktop.module.css';
@@ -45,13 +49,21 @@ type Landing = { on: 'taskbar' | 'launcher'; app: AppId } | null;
  * The City Map with windows on top. The path decides what is in front, so direct links, Back
  * and Forward work. The rest of the address belongs to the view in front. Window state lives
  * only in the mounted views, never in the address or in browser storage.
+ *
+ * The boot screen, the welcome of the public demo and the tour lie on top as a layer of their
+ * own. Under the boot screen everything else loads, but is inert.
  */
 export function Desktop() {
+  const [stage, setStage] = useState<Stage | null>(() => (shouldGreet() ? 'boot' : null));
+  const booting = stage === 'boot';
+  /** From the map, for the welcome. Undefined while the map waits for its first answer. */
+  const [counts, setCounts] = useState<CityCounts | null>();
   const [shell, setShell] = useState<Shell>(() =>
     show({ front: null, open: [], mapped: false }, appAt(location.pathname) ?? null),
   );
   const { front, open, mapped } = shell;
   const home = useRef<HTMLDivElement>(null);
+  const layer = useRef<HTMLDivElement>(null);
   const windows = useRef(new Map<AppId, HTMLElement>());
   /** The last focused element of each window, for when it is restored. */
   const focused = useRef(new Map<AppId, HTMLElement>());
@@ -129,6 +141,11 @@ export function Desktop() {
     if (shown.current === front) return;
     shown.current = front;
 
+    // The tour changes views from its card, whose buttons are needed again right away.
+    if (layer.current?.contains(document.activeElement)) {
+      landing.current = null;
+      return;
+    }
     if (front) {
       focus(focused.current.get(front)) || focus(windows.current.get(front));
       return;
@@ -142,6 +159,15 @@ export function Desktop() {
     focus(selector ? home.current?.querySelector<HTMLElement>(selector) : null) ||
       focus(home.current);
   }, [front]);
+
+  const layered = useRef(stage);
+  useEffect(() => {
+    const ended = layered.current && !stage;
+    layered.current = stage;
+    // The card took the focus with it, unless the keyboard was elsewhere.
+    if (ended && document.activeElement === document.body)
+      focus(front ? windows.current.get(front) : home.current);
+  }, [stage, front]);
 
   const taskbar = open.length > 0 && (
     <div role="group" aria-label="Open windows" className={css.entries}>
@@ -162,8 +188,19 @@ export function Desktop() {
   return (
     <>
       {mapped && (
-        <div ref={home} className={css.home} tabIndex={-1} inert={front !== null}>
-          <CityMap active={front === null} taskbar={taskbar} />
+        <div
+          ref={home}
+          className={css.home}
+          tabIndex={-1}
+          inert={front !== null || booting}
+        >
+          <CityMap
+            active={front === null}
+            taskbar={taskbar}
+            onTour={() => setStage('tour')}
+            onReplay={canReplay() ? () => setStage('boot') : undefined}
+            onCounts={PUBLIC_DEMO ? setCounts : undefined}
+          />
         </div>
       )}
       {open.map((app) => (
@@ -176,11 +213,23 @@ export function Desktop() {
           app={app}
           view={VIEWS[app]}
           active={app === front}
+          covered={booting}
           onMinimize={minimize}
           onClose={close}
           onFocus={remember}
         />
       ))}
+      {stage && (
+        <div ref={layer}>
+          <Launch
+            stage={stage}
+            onStage={setStage}
+            counts={counts}
+            front={front}
+            go={go}
+          />
+        </div>
+      )}
     </>
   );
 }

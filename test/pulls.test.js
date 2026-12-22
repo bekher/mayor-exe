@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {matchPulls as match,notePulls,pullTracker,readPage,repoName} from '../server/pulls.ts'
+import {pullTracker,readPage} from '../server/pulls.ts'
+import {matchPulls as match,notePulls,repoName} from '../shared/logs/pulls.ts'
 
 const pr={url:'https://github.com/team/app/pull/12',headRepository:{nameWithOwner:'Team/app'},isDraft:false,
   headRefName:'fix',reviewDecision:'REVIEW_REQUIRED',title:'Fix styles',createdAt:'2026-01-01T03:04:05Z',updatedAt:'2026-01-02T03:04:05Z'}

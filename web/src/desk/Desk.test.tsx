@@ -6,7 +6,7 @@ import type {
   Session,
   Snapshot,
 } from '../../../shared/contracts.ts';
-import { PREFERENCES_KEY } from '../../../shared/sessions.ts';
+import { PREFERENCES_KEY } from '../live/edition.ts';
 import { renderInWindow } from '../ui/testWindow.tsx';
 import { Desk } from './Desk.tsx';
 
@@ -526,6 +526,27 @@ test('a link followed while minimized wins over the earlier selection', async ()
   await desk.restore('/desk.html#briefing');
   expect(await screen.findByRole('button', { name: 'Mark as caught up' })).toBeTruthy();
   expect(location.hash).toBe('#briefing');
+});
+
+test('a link to the queue shows the list, from the briefing and on a narrow screen', async () => {
+  narrowScreen();
+  const desk = await start(snapshot([session(1), session(2)]), '#queue');
+  expect(screen.queryByText(/linked session is no longer available/)).toBeNull();
+  expect(location.hash).toBe('#Codex-1');
+  fireEvent.click(screen.getByText('Agent 2'));
+  const pane = () => document.querySelector('[data-pane]')!.getAttribute('data-pane');
+  expect(pane()).toBe('detail');
+  act(() => {
+    location.hash = '#queue';
+  });
+  await waitFor(() => expect(pane()).toBe('queue'));
+  expect(location.hash).toBe('#Codex-2');
+
+  fireEvent.click(screen.getByRole('button', { name: 'Since last check-in' }));
+  await desk.leave();
+  await desk.restore('/desk.html#queue');
+  expect([pane(), current()]).toEqual(['queue', 'Agent 2']);
+  expect(location.hash).toBe('#Codex-2');
 });
 
 test('a session newer than the last poll is not declared missing', async () => {

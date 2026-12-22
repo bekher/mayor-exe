@@ -1,8 +1,8 @@
 import { execFile, execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import type { ReplyRequest, ReplyStatus } from '../../shared/contracts.ts';
+import type { ClaudeProcess } from '../../shared/logs/records.ts';
 import type { Observer } from './observer.ts';
-import type { ClaudeProcess } from './records.ts';
 
 export interface RunResult {
   ok: boolean;

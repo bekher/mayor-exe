@@ -1,4 +1,5 @@
-// `node server.ts` starts the local city, `node server.ts --demo` the synthetic one.
+// `node server.ts` starts the local city, `--launch` the same one with a boot screen,
+// and `--demo` the synthetic one.
 import { join } from 'node:path';
 import { createCity, listen } from './server/app.ts';
 import { openJournal } from './server/journal.ts';
@@ -6,8 +7,10 @@ import { openJournal } from './server/journal.ts';
 async function main() {
   const args = process.argv.slice(2);
   const port = Number(process.env.PORT || 4242);
+  const launch = args.includes('--launch');
   let city;
   if (args.includes('--demo')) {
+    if (launch) throw Error('Use either --demo or --launch.');
     const { demoCity, crowdSize } = await import('./server/demo/demo.ts');
     const demo = demoCity(crowdSize(args));
     process.on('exit', demo.close);
@@ -24,6 +27,7 @@ async function main() {
     city = createCity({
       config,
       journal: openJournal(join(config.data, 'journal.sqlite')),
+      launch,
     });
   }
   console.log(

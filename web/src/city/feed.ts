@@ -1,12 +1,12 @@
 import type { District, Snapshot } from '../../../shared/contracts.ts';
 import {
   ago,
-  PREFERENCES_KEY,
   toViews,
   type Preferences,
   type SessionView,
 } from '../../../shared/sessions.ts';
 import { fetchSnapshot } from '../live/api.ts';
+import { PREFERENCES_KEY, PUBLIC_DEMO } from '../live/edition.ts';
 import { readPreferences } from '../live/useCity.ts';
 
 export interface CityData {
@@ -31,7 +31,10 @@ interface FeedEvents {
 }
 
 const INTERVAL = 3000;
-const SOURCE = 'Local logs · last 24h and open Claude sessions';
+const SOURCE = PUBLIC_DEMO
+  ? 'Fictional sessions'
+  : 'Local logs · last 24h and open Claude sessions';
+const OFFLINE = PUBLIC_DEMO ? 'Not running · reload the page' : 'Offline · run npm start';
 
 export const NO_DATA: CityData = {
   ready: false,
@@ -85,7 +88,7 @@ export function watchSessions({ onData, onStatus }: FeedEvents) {
       if (id !== run) return;
       console.warn(error);
       onStatus({
-        text: seen ? 'Disconnected · last seen ' + seen : 'Offline · run npm start',
+        text: seen ? 'Disconnected · last seen ' + seen : OFFLINE,
         title: '',
         problem: true,
       });

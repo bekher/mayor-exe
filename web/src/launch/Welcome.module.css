@@ -1,0 +1,92 @@
+/* Above the windows (50) and below the boot screen (100). The box is no larger than what is
+   seen, so the map around it keeps its clicks. */
+.welcome {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  width: min(440px, 100vw - 16px);
+  height: fit-content;
+  max-height: calc(100dvh - 16px);
+  margin: auto;
+  overflow: auto;
+  overscroll-behavior: contain;
+  box-shadow:
+    var(--up),
+    4px 4px #0007;
+}
+
+.welcome:focus {
+  outline: none;
+}
+
+.body {
+  display: grid;
+  gap: 12px;
+  padding: 16px 16px 14px;
+}
+
+.body h2 {
+  font: bold 22px/1.25 var(--ui);
+}
+
+.counts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 0;
+  padding: 9px 4px;
+}
+
+.counts > div {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+  padding: 0 6px;
+  text-align: center;
+}
+
+.counts dt {
+  color: var(--muted);
+  font: 12px/1.3 var(--ui);
+}
+
+.counts dd {
+  margin: 0;
+  font: bold 24px/1.3 var(--ui);
+}
+
+.note {
+  padding: 7px 11px;
+  border-left: 4px solid navy;
+  background: #f5f9ff;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+/* Stays in the page, so that a later text is announced. */
+.note:empty {
+  position: absolute;
+  padding: 0;
+  border: 0;
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+}
+
+.buttons .main {
+  font-weight: bold;
+}
+
+.buttons > a {
+  margin-left: auto;
+}
+
+@media (pointer: coarse) {
+  .welcome button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}

@@ -5,7 +5,8 @@ import assert from 'node:assert/strict'
 import {utimesSync,mkdtempSync,mkdirSync,writeFileSync,appendFileSync,rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
-import {district,observer,claude,codex} from '../server/sessions/observer.ts'
+import {district,observer} from '../server/sessions/observer.ts'
+import {claude,codex} from '../shared/logs/progress.ts'
 
 const projects=home=>settings(JSON.stringify([
  ['Studio','~/dev/studio','~/dev/studio-worktrees'],
@@ -117,7 +118,7 @@ test('Claude selects visible messages and excludes tool results, reasoning and u
 })
 
 test('Markdown renders tables and safe links without embedded HTML or remote images',async()=>{
- const {renderHistory}=await import('../server/sessions/conversation.ts')
+ const {renderHistory}=await import('../shared/logs/conversation.ts')
  const text='| A | B |\n|---|---|\n| **bold** | [ok](https://example.org) |\n\n<script>bad()</script> ![img](https://example.org) [bad](javascript:alert(1))'
  const {html}=renderHistory({entries:[{role:'assistant',text}]}).entries[0]
  assert.match(html,/<table>/)
@@ -130,7 +131,7 @@ test('Markdown renders tables and safe links without embedded HTML or remote ima
 })
 
 test('history stays bounded as messages accumulate',async()=>{
- const {remember}=await import('../server/sessions/conversation.ts')
+ const {remember}=await import('../shared/logs/conversation.ts')
  const s={provider:'Codex'}
  for(let i=0;i<120;i++)remember(s,event('user_message',{message:String(i)}))
  assert.equal(s.entries.length,100)

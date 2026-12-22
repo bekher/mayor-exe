@@ -8,6 +8,7 @@ import {
   working,
   type SessionView,
 } from '../../../shared/sessions.ts';
+import { PUBLIC_DEMO } from '../live/edition.ts';
 import { createComposers } from './composer.ts';
 import { button, el } from './dom.ts';
 import type { CityData } from './feed.ts';
@@ -146,7 +147,7 @@ export function createPanel(
     const bar = el('div', 'session-actions');
 
     // Fictional sessions have nothing to open or resume.
-    if (!demo) {
+    if (!PUBLIC_DEMO && !demo) {
       if (t.provider === 'Codex') {
         const link = el('a', '', 'Open in Codex ↗');
         link.href = 'codex://threads/' + t.thread;

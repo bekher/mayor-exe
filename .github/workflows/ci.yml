@@ -32,7 +32,20 @@ jobs:
           package-manager-cache: false
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm run build
+      - run: npm run build:pages
       - run: npm test
+      - name: Check the public site directory
+        run: |
+          for page in index desk district; do test -s "dist-pages/$page.html"; done
+          test ! -L dist-pages
+          test -z "$(find dist-pages -type l -print -quit)"
+      - name: Package only the static demo from the pinned build
+        if: >-
+          github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+          github.repository == 'bekher/mayor-exe' && matrix.node == '26.15.1'
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: dist-pages/
 
   secrets:
     name: Scan for credentials
@@ -56,3 +69,22 @@ jobs:
           echo '551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  scanner.tgz' | sha256sum --check
           tar -xzf scanner.tgz gitleaks
           ./gitleaks git --redact --no-banner --log-opts=HEAD "$GITHUB_WORKSPACE"
+
+  deploy:
+    name: Publish the browser demo
+    needs: [verify, secrets]
+    if: >-
+      github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      github.repository == 'bekher/mayor-exe'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - name: Deploy verified site
+        id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

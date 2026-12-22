@@ -1,18 +1,11 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { demoPulls, earlierMatches, earlierPulls } from '../../shared/demo/pulls.ts';
 import { createCity } from '../app.ts';
 import { openJournal } from '../journal.ts';
 import { readPage } from '../pulls.ts';
-import {
-  demoConfig,
-  demoOrigin,
-  demoPulls,
-  earlierMatches,
-  earlierPulls,
-  writeLogs,
-  type Crowd,
-} from './fixtures.ts';
+import { demoConfig, demoOrigin, writeLogs, type Crowd } from './fixtures.ts';
 
 const hour = 3600000;
 

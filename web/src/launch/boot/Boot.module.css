@@ -1,0 +1,121 @@
+.screen {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  /* The night sky, also before the picture is drawn. */
+  background: #0d1330;
+  color: var(--ink);
+  font: 14px/1.3 var(--ui);
+  cursor: default;
+  touch-action: manipulation;
+  user-select: none;
+}
+
+/* As long as FADE in Boot.tsx. It covers the page until it is removed. */
+.leaving {
+  opacity: 0;
+  transition: opacity 250ms linear;
+}
+
+/* The canvas can be a fraction of a drawn pixel larger than its frame. */
+.picture {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.picture canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  image-rendering: pixelated;
+}
+
+/* Status, edition and Skip, like the bar below the map */
+.bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  padding: 5px max(6px, env(safe-area-inset-right)) max(5px, env(safe-area-inset-bottom))
+    max(6px, env(safe-area-inset-left));
+  background: var(--face);
+  box-shadow: var(--up);
+}
+
+.status,
+.subtitle {
+  min-width: 0;
+  padding: 7px 10px;
+  box-shadow:
+    inset 1px 1px #8595a8,
+    inset -1px -1px white;
+}
+
+.status {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A lamp in front of the line */
+.status::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 9px;
+  background: #ffce1e;
+  box-shadow: 0 0 0 1px #142039;
+}
+
+.subtitle {
+  order: 1;
+  flex: 0 1 auto;
+}
+
+.bar .skip {
+  order: 2;
+  flex: none;
+  min-width: 82px;
+  font-weight: bold;
+}
+
+/* The edition moves to a row of its own. */
+@media (max-width: 560px) {
+  .bar {
+    flex-wrap: wrap;
+  }
+
+  .subtitle {
+    order: 0;
+    flex-basis: 100%;
+  }
+
+  .status {
+    order: 1;
+  }
+
+  .bar .skip {
+    min-width: 64px;
+  }
+}
+
+@media (pointer: coarse) {
+  .bar .skip {
+    min-height: 44px;
+  }
+}
+
+@media (forced-colors: active) {
+  .bar,
+  .status,
+  .subtitle {
+    border: 1px solid;
+  }
+}

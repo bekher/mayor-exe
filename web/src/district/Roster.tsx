@@ -1,3 +1,4 @@
+import { APPS } from '../desktop/routes.ts';
 import type { Ref } from 'react';
 import {
   activityLabel,
@@ -58,7 +59,7 @@ export function Roster({ ref, project, sessions, selected, now, onOpen }: Props)
       {!rows.length && <p className={css.note}>No sessions in the last 24 hours.</p>}
       {!!hidden && (
         <p className={css.note}>
-          {hidden} dismissed or snoozed. <a href="/desk.html">Restore in the Desk</a>
+          {hidden} dismissed or snoozed. <a href={APPS.desk.path}>Restore in the Desk</a>
         </p>
       )}
     </section>

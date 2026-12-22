@@ -7,6 +7,7 @@ import {
   uniquePulls,
   type SessionView,
 } from '../../../shared/sessions.ts';
+import { PUBLIC_DEMO } from '../live/edition.ts';
 import css from './Desk.module.css';
 
 const STAGES = {
@@ -25,7 +26,7 @@ interface Props {
 
 /** Answers "what am I waiting on" above the matching sessions. */
 export function PullSummary({ rows, status, now }: Props) {
-  if (status?.state === 'off')
+  if (!PUBLIC_DEMO && status?.state === 'off')
     return (
       <div className={css.unknown}>
         <b>GitHub is off, so open PRs are not tracked.</b>
