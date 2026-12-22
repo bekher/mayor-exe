@@ -18,10 +18,16 @@ import type {
   Provider,
   Review,
 } from '../shared/contracts.ts';
-import type { PullMatch, PullRead } from './pulls.ts';
+import { UNTITLED } from '../shared/logs/progress.ts';
+import {
+  PULL_CLOSED,
+  PULL_OPENED,
+  pullChange,
+  type PullMatch,
+} from '../shared/logs/pulls.ts';
+import type { PullRead } from './pulls.ts';
 import {
   PROVIDERS,
-  UNTITLED,
   district,
   type Roots,
   type SessionEvent,
@@ -58,12 +64,6 @@ const retention = RETENTION_DAYS * day;
 // Records can reach a log a little after their own timestamp. The next report includes any
 // that a check-in missed.
 const late = 10 * minute;
-const reviewText: Record<Review, string> = {
-  approved: 'Approved',
-  changes: 'Changes requested',
-  required: 'Review required',
-  none: 'No review decision',
-};
 
 // Tells our file apart from any other SQLite database. The bytes read "CITY".
 const application = 0x43495459;
@@ -279,19 +279,15 @@ export function openJournal(file: string) {
         if (!pr) {
           // After a partial read, the PR may just be missing from the page.
           if (partial) continue;
-          add('pr-closed', at, row.title, 'No longer open (merged or closed)', row);
+          add('pr-closed', at, row.title, PULL_CLOSED, row);
           db.prepare('DELETE FROM pulls WHERE url=? AND session=?').run(
             row.url,
             row.session,
           );
           continue;
         }
-        const changes = [];
-        if (!!row.draft !== pr.draft)
-          changes.push(pr.draft ? 'Converted to draft' : 'Marked ready for review');
-        if (row.review !== pr.review)
-          changes.push(reviewText[row.review] + ' → ' + reviewText[pr.review]);
-        if (changes.length) add('pr-changed', at, pr.title, changes.join(' · '), row);
+        const change = pullChange({ draft: !!row.draft, review: row.review }, pr);
+        if (change) add('pr-changed', at, pr.title, change, row);
         update.run(pr.title, Number(pr.draft), pr.review, row.url, row.session);
       }
       const save = db.prepare('INSERT OR REPLACE INTO pulls VALUES(?,?,?,?,?,?,?,?)');
@@ -300,7 +296,7 @@ export function openJournal(file: string) {
         if (!pr || place(match, roots, providers) === undefined) continue;
         // GitHub's timestamp needs no earlier read to compare with, and repeats are ignored.
         if (pr.createdAt !== null && pr.createdAt >= at - retention)
-          add('pr-opened', pr.createdAt, pr.title, 'Pull request opened', match);
+          add('pr-opened', pr.createdAt, pr.title, PULL_OPENED, match);
         save.run(
           pr.url,
           match.session,

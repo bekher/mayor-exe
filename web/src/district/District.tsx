@@ -3,6 +3,7 @@ import type { Snapshot } from '../../../shared/contracts.ts';
 import { needsYou, plural, type SessionView } from '../../../shared/sessions.ts';
 import { useWindow } from '../desktop/window.ts';
 import { Inspector } from '../inspector/Inspector.tsx';
+import { GetLink } from '../launch/GetLink.tsx';
 import { useCity } from '../live/useCity.ts';
 import { TitleBar } from '../ui/TitleBar.tsx';
 import { typing } from '../ui/typing.ts';
@@ -198,6 +199,7 @@ export function District() {
           <a href="/">City map</a>
           <a href="/desk.html">Work desk</a>
         </nav>
+        <GetLink />
       </TitleBar>
       <Toolbar
         choices={monitored.map((i) => ({

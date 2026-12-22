@@ -1,13 +1,21 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import './city.css';
 import './panel.css';
-import { startCity, type CityEngine } from './engine.ts';
+import { GetLink } from '../launch/GetLink.tsx';
+import { Manual } from '../launch/Manual.tsx';
+import { startCity, type CityEngine, type OnCounts } from './engine.ts';
 
 interface Props {
   /** False while a window covers the map. */
   active: boolean;
   /** Buttons of the open windows, for the bar at the bottom. */
   taskbar: ReactNode;
+  /** Starts the tour, from Help. */
+  onTour?(): void;
+  /** Shows the boot screen again. Given from the start or never, like all of the frame. */
+  onReplay?(): void;
+  /** Receives the numbers on the map. The engine keeps the callback it starts with. */
+  onCounts?: OnCounts;
 }
 
 function toggleFullscreen() {
@@ -19,14 +27,19 @@ function toggleFullscreen() {
  * The frame of the City Map. The engine fills the elements with an ID and changes their
  * text, so apart from `taskbar` everything React renders here must stay constant.
  */
-export function CityMap({ active, taskbar }: Props) {
+export function CityMap({ active, taskbar, onTour, onReplay, onCounts }: Props) {
   const root = useRef<HTMLDivElement>(null);
   const help = useRef<HTMLDialogElement>(null);
   const engine = useRef<CityEngine>(null);
   const closeHelp = () => help.current?.close();
+  /** The dialog hands the focus back first, so what comes next can take it. */
+  const leaveHelp = (next?: () => void) => () => {
+    closeHelp();
+    next?.();
+  };
 
   useEffect(() => {
-    const city = startCity(root.current!);
+    const city = startCity(root.current!, onCounts);
     engine.current = city;
     return () => city.dispose();
   }, []);
@@ -49,6 +62,7 @@ export function CityMap({ active, taskbar }: Props) {
             DEMO · fictional data
           </b>
           <div className="space" />
+          <GetLink />
           <button
             type="button"
             className="control"
@@ -149,33 +163,20 @@ export function CityMap({ active, taskbar }: Props) {
           </button>
         </div>
         <section>
-          <b>Local agent dashboard</b>
-          <p>
-            Monitored districts have one robot-topped building per open session. Select it
-            for recent conversation history. Select a district for its full roster,
-            including finished turns. Open the desk to restore hidden sessions.
-          </p>
-          <p>
-            ! Error　 ? Possible input　 … Check progress
-            <br />▶ Working　 Ⅱ Idle or interrupted
-          </p>
-          <p>
-            Traffic queues mark errors and possible questions. Silence for ten minutes
-            prompts a check. Status is inferred from local events.
-          </p>
-          <p>
-            Use Send or ⌘ Enter to reply to a selected agent. Enter adds a new line.
-            Select Working to see running sessions and their background agents. Green
-            markers show active offices and the number of recent background agents. Press
-            N for the next item, drag to pan, scroll to zoom and press 0 for the overview.
-          </p>
-          <p>
-            The desk and the 3D district open as windows over the map. A minimized window
-            or inspector waits in the bar at the bottom and returns as you left it.
-          </p>
-          <button type="button" onClick={closeHelp}>
-            OK
-          </button>
+          <Manual />
+          <div className="choices">
+            <button type="button" onClick={leaveHelp(onTour)}>
+              Show me around
+            </button>
+            {onReplay && (
+              <button type="button" onClick={leaveHelp(onReplay)}>
+                Replay the boot
+              </button>
+            )}
+            <button type="button" onClick={closeHelp}>
+              OK
+            </button>
+          </div>
         </section>
       </dialog>
     </div>

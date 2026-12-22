@@ -97,11 +97,16 @@ export function Briefing({ city, onOpen }: Props) {
               : last || 'No check-in yet · showing the last 24 hours'}
           </p>
         </div>
-        <button className={ui.button} disabled={!journal || saving} onClick={checkIn}>
+        <button
+          className={ui.button}
+          data-tour="check-in"
+          disabled={!journal || saving}
+          onClick={checkIn}
+        >
           Mark as caught up
         </button>
       </div>
-      <p role="status" className={css.meta}>
+      <p role="status" className={css.meta} data-tour="checked-in">
         {feedback}
       </p>
 

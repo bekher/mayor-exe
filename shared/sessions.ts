@@ -22,8 +22,6 @@ export interface SessionView extends Session {
 
 /** Keyed by session ID. A newer event timestamp brings the session back. */
 export type Preferences=Record<string,{at:number;until:number}>
-/** Shared with the 2D city. */
-export const PREFERENCES_KEY='mayor-exe-observer-v1'
 
 export const group=(t:SessionView):Group=>t.hidden?'hidden':t.state
 /** Includes sessions that need input while their background tasks continue. */

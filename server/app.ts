@@ -4,10 +4,11 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Provider, ReplyRequest, Snapshot } from '../shared/contracts.ts';
+import { renderHistory } from '../shared/logs/conversation.ts';
+import { UNTITLED } from '../shared/logs/progress.ts';
 import { openJournal, type JournalStore } from './journal.ts';
 import { pullTracker, type FetchPulls, type ReadOrigin } from './pulls.ts';
-import { renderHistory } from './sessions/conversation.ts';
-import { UNTITLED, observer, type Roots } from './sessions/observer.ts';
+import { observer, type Roots } from './sessions/observer.ts';
 import { replies, type Run, type Verify } from './sessions/replies.ts';
 
 export interface CityOptions {
@@ -20,6 +21,8 @@ export interface CityOptions {
   home?: string;
   journal?: JournalStore;
   demo?: boolean;
+  /** Show the boot screen before the live map. Changes nothing about what is served or read. */
+  launch?: boolean;
   dist?: string;
   fetchPulls?: FetchPulls;
   readOrigin?: ReadOrigin;
@@ -49,6 +52,7 @@ export function createCity({
   home,
   journal = openJournal(':memory:'),
   demo = false,
+  launch = false,
   dist = fileURLToPath(new URL('../dist', import.meta.url)),
   fetchPulls,
   readOrigin,
@@ -62,6 +66,8 @@ export function createCity({
     enabled: github && roots.length > 0,
     onMatch: (read) => journal.pulls(read, { roots, providers }),
   });
+  /** Differs between starts, so a tab that stays open greets once for each of them. */
+  const greeting = launch ? ' data-launch="' + Date.now() + '"' : '';
   let checked = 0;
   let snapshot: Snapshot | undefined;
 
@@ -198,7 +204,9 @@ export function createCity({
         res.setHeader('Content-Type', 'text/html');
         let page;
         try {
-          page = readFileSync(join(dist, path));
+          page = readFileSync(join(dist, path), 'utf8');
+          // An attribute, because the policy allows no inline script.
+          if (greeting) page = page.replace('<html', '<html' + greeting);
         } catch {
           res.statusCode = 503;
         }

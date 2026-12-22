@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { resumeCommand, type SessionView } from '../../../shared/sessions.ts';
+import { PUBLIC_DEMO } from '../live/edition.ts';
 import type { City } from '../live/useCity.ts';
 import ui from '../ui/ui.module.css';
 import css from './Inspector.module.css';
@@ -15,8 +16,8 @@ export function Actions({ session: t, city, replies }: Props) {
   const [copy, setCopy] = useState<'copied' | 'manual' | null>(null);
   const [blocked, setBlocked] = useState(false);
   // Demo sessions exist in no provider.
-  const demo = city.snapshot?.demo;
-  const command = resumeCommand(t);
+  const demo = PUBLIC_DEMO || city.snapshot?.demo;
+  const command = PUBLIC_DEMO ? '' : resumeCommand(t);
 
   async function copyCommand() {
     try {

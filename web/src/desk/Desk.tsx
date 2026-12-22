@@ -14,6 +14,7 @@ import {
 import { Briefing } from '../briefing/Briefing.tsx';
 import { useWindow } from '../desktop/window.ts';
 import { Inspector } from '../inspector/Inspector.tsx';
+import { GetLink } from '../launch/GetLink.tsx';
 import { useCity } from '../live/useCity.ts';
 import { TitleBar } from '../ui/TitleBar.tsx';
 import { typing } from '../ui/typing.ts';
@@ -32,6 +33,9 @@ interface Request {
   /** Too old to rule the session out, because it is from before the window was minimized. */
   stale?: Snapshot | null;
 }
+
+/** `#queue` asks for the list, whatever the window showed before. No session has this ID. */
+const QUEUE = 'queue';
 
 /** On narrow screens CSS shows one pane at a time. */
 const shown = (el: Element | null) => !!el && getComputedStyle(el).display !== 'none';
@@ -66,7 +70,7 @@ export function Desk() {
   const [selected, setSelected] = useState<string | null>(null);
   const [pane, setPane] = useState<'queue' | 'detail'>('queue');
   const [request, setRequest] = useState<Request | null>(
-    asked.session ? { id: asked.session } : null,
+    asked.session && asked.session !== QUEUE ? { id: asked.session } : null,
   );
   const [missing, setMissing] = useState(false);
   const [wasVisible, setWasVisible] = useState(visible);
@@ -117,7 +121,10 @@ export function Desk() {
     const { briefing, session } = readAddress();
     const there = view === 'queue' && session === activeId && !missing;
     if (briefing) choose('briefing');
-    else if (session && !there) setRequest({ id: session, stale });
+    else if (session === QUEUE) {
+      choose('queue');
+      setPane('queue');
+    } else if (session && !there) setRequest({ id: session, stale });
   }
   useWindowEvent('hashchange', () => follow(), { enabled: visible });
 
@@ -126,7 +133,7 @@ export function Desk() {
     // A dead link stays in the address until something else is chosen.
     if (view === 'queue' && (!snapshot || request || missing)) return;
     writeAddress(view === 'briefing', activeId);
-  }, [visible, view, activeId, missing, request, !snapshot]);
+  }, [visible, view, pane, activeId, missing, request, !snapshot]);
 
   const currentRow = () => list.current?.querySelector<HTMLElement>('[aria-current]');
   const previous = useRef(activeId);
@@ -221,6 +228,7 @@ export function Desk() {
           <a href="/district.html">3D district</a>
           <a href="/desk.html#briefing">Briefing</a>
         </nav>
+        <GetLink />
       </TitleBar>
       <Toolbar
         view={view}

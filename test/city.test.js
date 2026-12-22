@@ -5,16 +5,14 @@ import {cpSync,mkdtempSync,rmSync,writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {fileURLToPath,pathToFileURL} from 'node:url'
-import {runInNewContext} from 'node:vm'
 import {JSDOM,VirtualConsole} from 'jsdom'
 import {build} from 'vite'
-import {demoConfig,threadId,writeLogs} from '../server/demo/fixtures.ts'
+import {demoConfig,writeLogs} from '../server/demo/fixtures.ts'
+import {threadId} from '../shared/demo/logs.ts'
 import {createCity,listen} from '../server/app.ts'
+import {complete,installGlobals,wait} from './page.js'
 
-const wait=setTimeout
 const serviceFetch=fetch
-/** Object, Infinity and everything else that is not specific to a page. */
-const language=new Set(runInNewContext('Object.getOwnPropertyNames(globalThis)'))
 let dist
 
 before(async()=>{
@@ -22,37 +20,6 @@ before(async()=>{
   await build({configFile:fileURLToPath(new URL('../vite.config.ts',import.meta.url)),logLevel:'error',build:{outDir:dist}})
 })
 after(()=>rmSync(dist,{recursive:true,force:true}))
-
-/** jsdom does not run module scripts, so Node runs them with the globals of the page. */
-function installGlobals(window){
-  const saved=new Map()
-  // Node's own event and abort classes do not work with the elements of jsdom.
-  const names=new Set([...Object.getOwnPropertyNames(window),'addEventListener','removeEventListener','dispatchEvent'])
-  for(const name of names){
-    const own=Object.getOwnPropertyDescriptor(globalThis,name)
-    // jsdom itself uses Node's clock, timers and similar functions.
-    if(language.has(name)||name==='performance'||name!=='fetch'&&/^[a-z]/.test(name)&&typeof own?.value==='function')continue
-    saved.set(name,own)
-    const value=window[name]
-    const bound=typeof value==='function'&&!value.prototype?value.bind(window):undefined
-    Object.defineProperty(globalThis,name,{configurable:true,get:()=>bound??window[name],set:next=>{window[name]=next}})
-  }
-  // The page ends with its test, and so does its polling.
-  const timers=new Set()
-  globalThis.setTimeout=(...args)=>{
-    const timer=wait(...args)
-    timers.add(timer)
-    return timer
-  }
-  return ()=>{
-    globalThis.setTimeout=wait
-    timers.forEach(clearTimeout)
-    for(const [name,descriptor] of saved){
-      if(descriptor)Object.defineProperty(globalThis,name,descriptor)
-      else delete globalThis[name]
-    }
-  }
-}
 
 async function open(t,demo,link='#Codex-'+threadId('Codex',1)){
   const home=mkdtempSync(join(tmpdir(),'city-page-'))
@@ -64,12 +31,7 @@ async function open(t,demo,link='#Codex-'+threadId('Codex',1)){
   const origin='http://localhost:'+await listen(city,0)
   const virtualConsole=new VirtualConsole().on('jsdomError',error=>errors.push(error.message))
   const dom=await JSDOM.fromURL(origin+'/'+link,{pretendToBeVisual:true,virtualConsole,beforeParse(window){
-    const context=new Proxy({},{get:()=>()=>{},set:()=>true})
-    window.HTMLCanvasElement.prototype.getContext=()=>context
-    window.HTMLCanvasElement.prototype.toDataURL=()=>'data:,'
-    window.HTMLDialogElement.prototype.showModal=function(){this.open=true}
-    window.HTMLDialogElement.prototype.close=function(){this.open=false}
-    window.matchMedia=()=>Object.assign(new window.EventTarget(),{matches:true})
+    complete(window)
     window.fetch=async(path,{headers,method,body})=>{
       const answer=await serviceFetch(origin+path,{method,body,
         headers:{...headers,...method&&{origin,'sec-fetch-site':'same-origin'}}}).catch(()=>{})
@@ -84,10 +46,10 @@ async function open(t,demo,link='#Codex-'+threadId('Codex',1)){
   cpSync(dist,copy,{recursive:true})
   writeFileSync(join(copy,'package.json'),'{"type":"module"}')
   const restoreGlobals=installGlobals(window)
-  t.after(()=>{
+  t.after(async()=>{
     closed=true
+    await restoreGlobals()
     window.close()
-    restoreGlobals()
     city.close()
     city.closeAllConnections()
     for(const dir of [home,copy])rmSync(dir,{recursive:true,force:true})
@@ -129,7 +91,8 @@ test('the live city opens a linked session, replies and closes its help without 
   assert.deepEqual(calls,['codex'])
   const dialog=$('dialog')
   const buttons=dialog.querySelectorAll('button')
-  assert.equal(buttons.length,2)
+  // The cross, the tour and OK. A plain start has no boot screen to replay.
+  assert.equal(buttons.length,3)
   for(const button of buttons){
     $('[aria-label="City help"]').click()
     assert.equal(dialog.open,true)

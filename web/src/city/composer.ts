@@ -1,18 +1,25 @@
 import type { ReplyStatus } from '../../../shared/contracts.ts';
 import type { SessionView } from '../../../shared/sessions.ts';
 import { sendReply } from '../live/api.ts';
+import { PUBLIC_DEMO } from '../live/edition.ts';
 import { button, el } from './dom.ts';
 
-const MESSAGES: Record<ReplyStatus, string> = {
-  simulated: 'Simulated. Nothing was sent to an agent.',
-  accepted: 'Claude accepted the reply. Check the conversation for receipt.',
-  queued: 'Queued in Codex. Check the thread for progress.',
-  confirmed: 'Reply confirmed in the conversation.',
-  pending: 'Another reply is already being sent.',
-  unavailable: 'Session connection changed. Check the destination before retrying.',
-  invalid: 'Enter a message of up to 8,000 characters.',
-  uncertain: 'Delivery uncertain. Check the conversation before sending again.',
-};
+/** The tour recognises a simulated reply by this. */
+export const SIMULATED = 'Simulated. Nothing was sent to an agent.';
+
+/** The public demo can only simulate, so it carries no other answer. */
+const MESSAGES: Partial<Record<ReplyStatus, string>> = PUBLIC_DEMO
+  ? { simulated: SIMULATED }
+  : {
+      simulated: SIMULATED,
+      accepted: 'Claude accepted the reply. Check the conversation for receipt.',
+      queued: 'Queued in Codex. Check the thread for progress.',
+      confirmed: 'Reply confirmed in the conversation.',
+      pending: 'Another reply is already being sent.',
+      unavailable: 'Session connection changed. Check the destination before retrying.',
+      invalid: 'Enter a message of up to 8,000 characters.',
+      uncertain: 'Delivery uncertain. Check the conversation before sending again.',
+    };
 
 /** These clear the draft. */
 const DONE: ReplyStatus[] = ['queued', 'accepted', 'confirmed', 'simulated'];
@@ -53,7 +60,7 @@ function createComposer({ id, provider, text }: SessionView, demo: boolean): Com
   status.setAttribute('role', 'status');
 
   function hint() {
-    if (demo) return 'Demo · replies are simulated and reach no agent.';
+    if (PUBLIC_DEMO || demo) return 'Demo · replies are simulated and reach no agent.';
     if (!token) return 'Enable Remote Control in the open Claude session to reply.';
     const route =
       provider === 'Claude' ? 'Claude Remote Control' : 'Codex · queue and try to resume';
@@ -77,7 +84,7 @@ function createComposer({ id, provider, text }: SessionView, demo: boolean): Com
     const answer = await sendReply({ id, token: token ?? '', message });
     // Nothing in the demo can receive a reply, so no answer may claim a delivery.
     const result = demo ? 'simulated' : answer;
-    feedback = MESSAGES[result] ?? MESSAGES.uncertain;
+    feedback = MESSAGES[result] ?? MESSAGES.uncertain ?? '';
     if (DONE.includes(result)) input.value = '';
     pending = false;
     paint();

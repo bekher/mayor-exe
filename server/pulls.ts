@@ -1,33 +1,16 @@
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { promisify } from 'node:util';
-import type {
-  Provider,
-  PullAssociation,
-  PullRequest,
-  PullStatus,
-  Session,
-} from '../shared/contracts.ts';
-import { partsOf, type LogRow } from './sessions/records.ts';
+import type { PullStatus, Session } from '../shared/contracts.ts';
+import {
+  matchPulls,
+  repoName,
+  toPull,
+  type OpenPull,
+  type PullMatch,
+  type Signals,
+} from '../shared/logs/pulls.ts';
 
-/** What a session's records say about its source. `repo` is `owner/repo` on GitHub. */
-export interface Signals {
-  links?: Map<string, 'record' | 'mention'>;
-  branch?: string;
-  repo?: string;
-}
-/** A PR next to a session that refers to it. */
-export interface PullMatch {
-  url: string;
-  session: string;
-  provider: Provider;
-  cwd: string;
-}
-/**
- * Not sent to the browser: `source` is the head repository and branch, unless that is a
- * default branch.
- */
-export type OpenPull = PullRequest & { createdAt: number | null; source?: string };
 /** A successful read. `partial` means older open PRs were left out. `open` covers the whole
  * account, so it is only for comparison and must never be stored. `account` is a hash. */
 export interface PullRead {
@@ -44,19 +27,6 @@ export interface PullPage {
   id?: unknown;
   pageInfo?: { hasNextPage?: unknown } | null;
   nodes?: unknown;
-}
-interface PullNode {
-  url?: unknown;
-  title?: unknown;
-  isDraft?: unknown;
-  reviewDecision?: unknown;
-  createdAt?: unknown;
-  updatedAt?: unknown;
-  headRefName?: string;
-  headRepository?: {
-    nameWithOwner?: string;
-    defaultBranchRef?: { name?: string } | null;
-  } | null;
 }
 export type FetchPulls = () => Promise<PullPage>;
 export type ReadOrigin = (cwd: string) => Promise<string>;
@@ -95,92 +65,6 @@ async function origin(cwd: string) {
   return stdout.trim();
 }
 
-/** Remotes can contain credentials, so only `owner/repo` is ever kept. Other hosts give undefined. */
-export function repoName(remote: unknown) {
-  if (typeof remote !== 'string') return;
-  return /^(?:(?:https|ssh):\/\/(?:[^\s/\\?#@]*@)?github\.com(?::\d+)?\/|(?:[^\s/\\:@]+@)?github\.com:\/?)([\w.-]+\/[\w.-]+?)(?:\.git)?\/?$/i
-    .exec(remote.trim())?.[1]
-    .toLowerCase();
-}
-
-// Keep references even after the message drops out of the conversation window.
-export function notePulls(s: Signals, row: LogRow) {
-  const meta = row.type === 'session_meta' ? row.payload?.git : null;
-  const branch = meta?.branch || row.gitBranch;
-  if (typeof branch === 'string') s.branch = branch;
-  if (meta?.repository_url) s.repo = repoName(meta.repository_url);
-  const p = row.payload;
-  const evidence = row.type === 'pr-link' ? 'record' : 'mention';
-  const messages =
-    evidence === 'record'
-      ? [row.prUrl]
-      : row.type === 'assistant'
-        ? partsOf(row.message)
-            .filter((part) => part.type === 'text')
-            .map((part) => part.text)
-        : row.type === 'event_msg' && p?.type === 'agent_message'
-          ? [p.message]
-          : row.type === 'event_msg' && p?.type === 'task_complete'
-            ? [p.last_agent_message]
-            : [];
-  for (const text of messages) {
-    if (typeof text !== 'string') continue;
-    for (const [match] of text.matchAll(
-      /https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+\b/gi,
-    )) {
-      const links = (s.links ??= new Map());
-      const url = match.toLowerCase();
-      if (links.get(url) !== 'record') links.set(url, evidence);
-      // Records outlast mentions, which can come from long lists of links.
-      if (links.size > 32)
-        links.delete(
-          [...links].find(([, kind]) => kind === 'mention')?.[0] ?? [...links.keys()][0],
-        );
-    }
-  }
-}
-
-const reviews = new Map<unknown, PullRequest['review']>([
-  ['APPROVED', 'approved'],
-  ['CHANGES_REQUESTED', 'changes'],
-  ['REVIEW_REQUIRED', 'required'],
-]);
-const sourceOf = (repo?: string, branch?: string) =>
-  repo && branch && !['main', 'master', 'HEAD'].includes(branch)
-    ? repo + ' ' + branch
-    : undefined;
-const timeOf = (value: unknown) => Date.parse(String(value)) || null;
-
-function toPull(node: PullNode | null): OpenPull {
-  const url = String(node?.url);
-  const [, repository, number] =
-    /^https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/pull\/(\d+)$/.exec(url) || [];
-  if (
-    !node ||
-    !repository ||
-    typeof node.title !== 'string' ||
-    typeof node.isDraft !== 'boolean' ||
-    node.reviewDecision === undefined
-  )
-    throw Error('Incomplete pull request');
-  // A deleted fork has no head repository.
-  const head = node.headRepository;
-  return {
-    url,
-    repository,
-    number: Number(number),
-    title: node.title,
-    draft: node.isDraft,
-    review: reviews.get(node.reviewDecision) || 'none',
-    updatedAt: timeOf(node.updatedAt),
-    createdAt: timeOf(node.createdAt),
-    source:
-      node.headRefName === head?.defaultBranchRef?.name
-        ? undefined
-        : sourceOf(head?.nameWithOwner?.toLowerCase(), node.headRefName),
-  };
-}
-
 /** Throws unless the whole answer is valid, because a PR left out by mistake would look closed. */
 export function readPage(
   { errors, id, pageInfo, nodes }: PullPage,
@@ -200,30 +84,6 @@ export function readPage(
     open: nodes.map(toPull),
     account: createHash('sha256').update(id).digest().readUIntBE(0, 6),
   };
-}
-
-/**
- * Exact URLs first, then the same source repository and a branch that is not its default.
- * `repo` comes from `repoName`.
- */
-export function matchPulls(open: OpenPull[], { links, branch }: Signals, repo?: string) {
-  const own = sourceOf(repo, branch);
-  const result: PullAssociation[] = [];
-  for (const { createdAt, source, ...pull } of open) {
-    const linked = links?.get(pull.url.toLowerCase());
-    if (!linked && (!own || source !== own)) continue;
-    result.push({
-      ...pull,
-      evidence: linked || 'branch',
-      match:
-        linked === 'record'
-          ? 'PR link recorded by the provider'
-          : linked
-            ? 'Linked in an agent message'
-            : 'Branch ' + branch,
-    });
-  }
-  return result;
 }
 
 /** How long an answer counts as current: a minute between reads, plus time for the next one. */

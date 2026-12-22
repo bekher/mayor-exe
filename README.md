@@ -2,6 +2,17 @@
 
 You're the mayor. Your local Claude Code and Codex agents are the citizens, each with an office and a rooftop robot in a retro desktop city. See who's working on the City Map, find out who needs you at the Work Desk, catch up on the news in the briefing, or tour a district in 3D.
 
+## Four ways to run it
+
+| Command | City | Needs |
+| --- | --- | --- |
+| `npm start` | Your real agents. Opens straight on the map. | Node, `.env.local` |
+| `npm run launch` | A skippable boot screen followed immediately by your live map. | Node, `.env.local` |
+| `npm run demo` | Synthetic agents, written as provider logs and read by the real service. For development and offline trials. | Node |
+| `npm run build:pages` | The public demo as static files in `dist-pages/`. A fictional city that runs entirely in the visitor's browser. | Any static host |
+
+`launch` reads and sends exactly what `start` does. The boot can be skipped with any key or a click, appears once per tab and start, and never on direct links to a session, the desk or the 3D district. The tour is also in the `?` help of every mode. It explains and points, but never sends a reply, snoozes or checks in for you.
+
 ## Try it with fictional data
 
 Needs Node 26.15.1 or later. `.nvmrc` pins that version.
@@ -16,7 +27,7 @@ Open the [city](http://localhost:4242/), [desk](http://localhost:4242/desk.html)
 ## Watch your own projects
 
 1. Copy `.env.example` to `.env.local` and list your project directories in `CITY_DISTRICTS`. With no configuration the city watches nothing.
-2. Run `npm start`. It builds the web pages, then serves them on `127.0.0.1:4242`. Set `PORT` to change the port. Stop with Ctrl-C. Restart after editing settings.
+2. Run `npm start`, or `npm run launch` for the boot screen. Both build the web pages, then serve them on `127.0.0.1:4242`. Set `PORT` to change the port. Stop with Ctrl-C. Restart after editing settings.
 
 | Setting in `.env.local` | Meaning |
 | --- | --- |
@@ -25,6 +36,18 @@ Open the [city](http://localhost:4242/), [desk](http://localhost:4242/desk.html)
 | `CITY_GITHUB` | `on` tracks your open pull requests with your `gh` login. Off by default, and nothing contacts GitHub until you turn it on. Everything else works without it. |
 
 Provider logins stay in the `claude`, `codex` and `gh` tools. macOS is the main target. Read [SECURITY.md](SECURITY.md) before sharing a screen or exposing anything beyond this computer.
+
+## The public demo
+
+The skyline lights up, then a welcome window offers a guided tour. Choose **Leave me to it** to explore on your own. Open **?** on the map to replay the boot or take the tour later.
+
+`npm run build:pages` writes a complete site to `dist-pages/`: three pages, their scripts and styles, the license and the third-party notices. It uses absolute addresses, so host it at the root of a domain, not in a subfolder. `/desk.html` and `/district.html` are real files, so deep links and reloads work without rewrite rules.
+
+It has the same map, desk, briefing and 3D district, but no server behind them. The city is computed in the page from fictional scripts. Replies get a scripted answer in the conversation, and snoozes and check-ins work as usual. All of that stays in the visitor's browser. The pages carry a policy that blocks fetch and WebSocket connections. Keep replies fictional, as your tab can remember them across reloads. The build reads no `.env` file, settings or sessions, and fails if a module of the server ends up in it.
+
+To preview the static site locally after building, run `python3 -m http.server 4473 --bind 127.0.0.1 --directory dist-pages` and visit [localhost:4473](http://localhost:4473/).
+
+Pull requests build and test both editions. In `bekher/mayor-exe`, only a push to `main` that passes both Node builds and the credential scan publishes `dist-pages/` to GitHub Pages. Forks and manual check runs skip publication.
 
 ## The views
 
@@ -53,11 +76,12 @@ Provider logins stay in the `claude`, `codex` and `gh` tools. macOS is the main 
 
 - Conversations stay in provider logs. The server keeps a bounded window in memory.
 - `.city/journal.sqlite` (ignored by Git, readable only by you) keeps 14 days of event types, times, session IDs, titles and directories for the briefing, plus the check-in time. With GitHub on, it also keeps the title, URL and state of PRs matched to a watched session, never of your other PRs, and a hash that tells it when `gh` uses another account. It then deletes the previous account's PR records. It holds no message text. The briefing leaves out projects and providers you no longer watch, and PRs while GitHub is off or has not just confirmed the account. Their records expire with the 14 days. `CITY_DATA_DIR` moves the file. The server refuses a journal that is a link, that others can access, or that this version did not create, and a folder that is a link or that others can write to. It leaves them untouched, and the briefing says that changes are unknown. To reset it, stop the server and delete the file.
-- Browser storage holds snoozes and dismissals.
+- Browser storage holds snoozes and dismissals. After `npm run launch`, a tab also remembers that it has shown the boot screen.
+- The public demo keeps its snoozes, check-in and the start time of its story in the visitor's browser storage, and typed replies until the tab closes. Its keys differ from those of the local app.
 
 ## Development
 
-`npm run build` and `npm test` (types, server and web tests) are the common commands. The server runs its TypeScript directly with Node's type stripping, and Vite bundles the browser code into `dist/`, which the server needs to show any page. `npm run format` formats the server, `web/` and the Vite settings. [docs/architecture.md](docs/architecture.md) explains the parts and their boundaries.
+`npm run build` and `npm test` (types, server and web tests) are the common commands. The server runs its TypeScript directly with Node's type stripping, and Vite bundles the browser code into `dist/`, which the server needs to show any page. `npm run build:pages` is independent of it and only writes `dist-pages/`. Both folders are ignored by Git. `npm run format` formats the server, `web/`, the newer parts of `shared/` and the Vite settings. [docs/architecture.md](docs/architecture.md) explains the parts and their boundaries.
 
 ## License
 
