@@ -73,6 +73,8 @@ function findSearch(): Found {
   const search = find(DESK + ' [aria-label="Search work"]');
   if (!search && find(DESK + ' article'))
     return { note: 'The list is behind the open session.', offer: 'desk' };
+  // Wait for the lazy view to mount before prompting for input.
+  if (!search) return { note: 'Opening the Work desk…' };
   return { target: [search, find(DESK + ' [aria-label="Work filters"]')] };
 }
 
@@ -177,7 +179,8 @@ export const STEPS: Step[] = [
       const name = filter?.textContent?.replace(/[\d?]+$/, '');
       return search && name ? [search.value, project?.value, name].join('\n') : null;
     },
-    done: (now, before) => now !== before,
+    // A search can already be in progress on the first observed frame.
+    done: (now, before) => now !== before || !now.startsWith('\n'),
   },
   {
     id: 'snooze',

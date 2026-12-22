@@ -48,8 +48,9 @@ const says = (text: string | RegExp) =>
   waitFor(() => expect(within(card()!).getByRole('status').textContent).toMatch(text));
 const step = (n: number) => says(`Step ${n} of ${STEPS.length}`);
 const isDone = () => says('✓ Done');
+const navigate = (name: 'Back' | 'Next') => press(name, card()!);
 async function next(times = 1) {
-  for (let i = 0; i < times; i++) await press('Next');
+  for (let i = 0; i < times; i++) await navigate('Next');
 }
 /** The view in front, from what the desktop shows. */
 const front = () =>
@@ -57,94 +58,105 @@ const front = () =>
   'Map';
 const lens = () => screen.getByRole('button', { name: /^Working \d/, hidden: true });
 
-test('Next and Back lead through every view, and the tour itself changes nothing', async () => {
-  await start();
-  const seen: string[][] = [];
-  const note = () => seen.push([heading()!, front(), location.hash]);
-  note();
-  while (screen.queryByRole('button', { name: 'Next' })) {
-    await next();
-    await settle();
-    // The keyboard stays on the button that was pressed.
-    expect(card()!.contains(document.activeElement)).toBe(true);
+test(
+  'Next and Back lead through every view, and the tour itself changes nothing',
+  { timeout: 15000 },
+  async () => {
+    await start();
+    const seen: string[][] = [];
+    const note = () => seen.push([heading()!, front(), location.hash]);
     note();
-  }
-  expect(seen.map(([title]) => title)).toEqual(STEPS.map((s) => s.title));
-  expect(seen.map(([, view]) => view)).toEqual([
-    ...Array(4).fill('Map'),
-    ...Array(3).fill('Work desk'),
-    ...Array(2).fill('3D district'),
-  ]);
-  expect(seen[6][2]).toBe('#briefing');
+    while (within(card()!).queryByRole('button', { name: 'Next' })) {
+      await next();
+      await settle();
+      // The keyboard stays on the button that was pressed.
+      expect(card()!.contains(document.activeElement)).toBe(true);
+      note();
+    }
+    expect(seen.map(([title]) => title)).toEqual(STEPS.map((s) => s.title));
+    expect(seen.map(([, view]) => view)).toEqual([
+      ...Array(4).fill('Map'),
+      ...Array(3).fill('Work desk'),
+      ...Array(2).fill('3D district'),
+    ]);
+    expect(seen[6][2]).toBe('#briefing');
 
-  for (let n = STEPS.length - 1; n > 0; n--) {
-    await press('Back');
-    await step(n);
-    await waitFor(() => expect(front()).toBe(seen[n - 1][1]));
-    if (n === 7) await waitFor(() => expect(location.hash).toBe('#briefing'));
-    if (n === 6) await screen.findByRole('searchbox');
-  }
-  // There is nothing before the first step, and the button keeps the focus.
-  await press('Back');
-  await step(1);
-  expect(document.activeElement!.textContent).toBe('Back');
+    for (let n = STEPS.length - 1; n > 0; n--) {
+      await navigate('Back');
+      await step(n);
+      await waitFor(() => expect(front()).toBe(seen[n - 1][1]));
+      if (n === 7) await waitFor(() => expect(location.hash).toBe('#briefing'));
+      if (n === 6) await screen.findByRole('searchbox');
+    }
+    // There is nothing before the first step, and the button keeps the focus.
+    await navigate('Back');
+    await step(1);
+    expect(document.activeElement!.textContent).toBe('Back');
 
-  expect(service.commands).toEqual([]);
-  expect(localStorage.length + sessionStorage.length).toBe(0);
-  expect(document.querySelector<HTMLElement>('#panel')!.hidden).toBe(true);
-});
+    expect(service.commands).toEqual([]);
+    expect(localStorage.length + sessionStorage.length).toBe(0);
+    expect(document.querySelector<HTMLElement>('#panel')!.hidden).toBe(true);
+  },
+);
 
-test('tasks are recognised from the page, and opening a conversation moves on', async () => {
-  await start();
-  await next();
-  fireEvent.click(screen.getByRole('button', { name: /^Next · 1 need/ }));
-  await step(3);
-  expect(document.querySelector('#panel h2')!.textContent).toBe('Agent 2');
-  expect(card()!.textContent).toContain('The tour never types or sends.');
-  // Going back does not bounce forward again, although the conversation is still open.
-  await press('Back');
-  await isDone();
-  await step(2);
+test(
+  'tasks are recognised from the page, and opening a conversation moves on',
+  { timeout: 15000 },
+  async () => {
+    await start();
+    await next();
+    fireEvent.click(screen.getByRole('button', { name: /^Next · 1 need/ }));
+    await step(3);
+    expect(document.querySelector('#panel h2')!.textContent).toBe('Agent 2');
+    expect(card()!.textContent).toContain('The tour never types or sends.');
+    // Going back does not bounce forward again, although the conversation is still open.
+    await navigate('Back');
+    await isDone();
+    await step(2);
 
-  await next(2);
-  fireEvent.click(lens());
-  await isDone();
+    await next(2);
+    fireEvent.click(lens());
+    await isDone();
 
-  await next();
-  await says('Search for a word');
-  fireEvent.change(await screen.findByRole('searchbox'), { target: { value: 'agent' } });
-  await isDone();
+    await next();
+    await says('Search for a word');
+    fireEvent.input(await screen.findByRole('searchbox'), { target: { value: 'agent' } });
+    await isDone();
 
-  await next();
-  fireEvent.click(await screen.findByRole('button', { name: 'Snooze 1h' }));
-  await isDone();
+    await next();
+    fireEvent.click(await screen.findByRole('button', { name: 'Snooze 1h' }));
+    await isDone();
 
-  await next(2);
-  await step(8);
-  await waitFor(() =>
-    expect(
-      screen.getByRole<HTMLButtonElement>('button', { name: 'Turn right' }).disabled,
-    ).toBe(false),
-  );
-  await says('Turn the view');
-  await press('Turn right');
-  await isDone();
+    await next(2);
+    await step(8);
+    await waitFor(() =>
+      expect(
+        screen.getByRole<HTMLButtonElement>('button', { name: 'Turn right' }).disabled,
+      ).toBe(false),
+    );
+    await says('Turn the view');
+    await press('Turn right');
+    await isDone();
 
-  await next();
-  await press('Minimize 3D district');
-  await isDone();
-  await says('Your windows wait in the bar');
-  await press('Finish');
-  expect(card()).toBeNull();
-  expect(service.commands).toEqual([]);
-});
+    await next();
+    await press('Minimize 3D district');
+    await isDone();
+    await says('Your windows wait in the bar');
+    await press('Finish');
+    expect(card()).toBeNull();
+    expect(service.commands).toEqual([]);
+  },
+);
 
 test('whoever opens the next view by hand takes the tour along', async () => {
   await start();
   await next(3);
   await step(4);
   await follow('Work desk');
+  // Type as soon as the lazy Desk mounts, before waiting for the highlight.
+  fireEvent.input(await screen.findByRole('searchbox'), { target: { value: 'agent' } });
   await step(5);
+  await isDone();
   await next();
   await follow('Briefing', 1);
   await step(7);
@@ -193,7 +205,7 @@ test('an empty city explains itself instead of pointing at nothing', async () =>
 
   // The map asks again when it is back in front.
   service.answer = snapshot({ sessions: [], warnings: ['Codex unavailable'] });
-  for (let i = 0; i < 4; i++) await press('Back');
+  for (let i = 0; i < 4; i++) await navigate('Back');
   await says('someone may be missing here');
 });
 

@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { vi } from 'vitest';
 import type { Session, Snapshot } from '../../../shared/contracts.ts';
 import { Desktop } from '../desktop/Desktop.tsx';
@@ -118,8 +118,8 @@ export const boot = () => screen.queryByRole('region', { name: 'Boot' });
 export const welcome = () => screen.queryByRole('dialog', { name: /Mayor\.$/ });
 export const card = () => screen.queryByRole('dialog', { name: 'Tour of the city' });
 
-export async function press(name: string | RegExp) {
-  const button = screen.getByRole('button', { name });
+export async function press(name: string | RegExp, scope?: HTMLElement) {
+  const button = (scope ? within(scope) : screen).getByRole('button', { name });
   // As in a browser, which `fireEvent` leaves out.
   button.focus();
   fireEvent.click(button);
