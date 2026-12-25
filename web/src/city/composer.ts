@@ -1,3 +1,4 @@
+import { voice } from '../live/voice.ts';
 import type { ReplyStatus } from '../../../shared/contracts.ts';
 import type { SessionView } from '../../../shared/sessions.ts';
 import { sendReply } from '../live/api.ts';
@@ -59,6 +60,31 @@ function createComposer({ id, provider, text }: SessionView, demo: boolean): Com
   const status = el('small');
   status.setAttribute('role', 'status');
 
+  const box = el('div', 'composer', input, send, status);
+  const view =
+    !demo && voice
+      ? {
+          box,
+          input,
+          send,
+          status,
+          paint,
+          get token() {
+            return token;
+          },
+          get pending() {
+            return pending;
+          },
+          get feedback() {
+            return feedback;
+          },
+          set feedback(value: string) {
+            feedback = value;
+          },
+        }
+      : undefined;
+  if (view) voice?.attach(view);
+
   function hint() {
     if (PUBLIC_DEMO || demo) return 'Demo · replies are simulated and reach no agent.';
     if (!token) return 'Enable Remote Control in the open Claude session to reply.';
@@ -68,6 +94,7 @@ function createComposer({ id, provider, text }: SessionView, demo: boolean): Com
   }
 
   function paint() {
+    if (view && voice) return voice.paint(view, feedback || hint());
     input.readOnly = pending;
     send.disabled = pending || !input.value.trim() || !(token || demo);
     status.textContent = feedback || hint();
@@ -75,6 +102,7 @@ function createComposer({ id, provider, text }: SessionView, demo: boolean): Com
 
   /** One attempt, never repeated. */
   async function submit() {
+    if (voice?.current === view && view) return voice?.cancel();
     const message = input.value.trim();
     if (!message || pending || !(token || demo)) return;
     pending = true;
@@ -98,11 +126,11 @@ function createComposer({ id, provider, text }: SessionView, demo: boolean): Com
     if (e.key !== 'Enter' || !(e.metaKey || e.ctrlKey) || e.repeat || e.isComposing)
       return;
     e.preventDefault();
-    void submit();
+    if (!view || voice?.current !== view) void submit();
   });
 
   return {
-    box: el('div', 'composer', input, send, status),
+    box,
     update(next) {
       token = next;
       paint();

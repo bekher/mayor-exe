@@ -132,7 +132,7 @@ test('a reply is attempted once and only with its session token',async t=>{
   assert.deepEqual((await post('/api/reply',{id:codex.id,token:codex.replyToken,message:'Hi'})).json(),{status:'queued'})
   assert.deepEqual(calls,['codex'])
   const desk=(await get('/api/sessions?desk')).json()
-  assert.ok(desk.sessions.every(s=>!('replyToken' in s)),'the Desk cannot reply')
+  assert.equal(desk.sessions.find(s=>s.id===codex.id).replyToken,codex.replyToken)
 })
 
 test('a demo reply says so and reaches no CLI',async t=>{

@@ -54,7 +54,7 @@ Browser tests sit next to the code in `web/src`.
 | `web/src/live` | API client, and the polling hook of the two windows. |
 | `web/src/demo` | Answers the same calls in the public demo, from a story and the visitor's browser storage. |
 | `web/src/launch` | When to greet, boot screen, welcome with counts from the current snapshot, tour. |
-| `web/src/inspector` | Reader, session details and reply composer, shared by the Desk (without replies) and the 3D district. |
+| `web/src/inspector` | Reader, session details and reply composer, shared by the Desk and the 3D district. |
 | `web/src/district` | 3D window. React owns panels. `renderer/renderer.ts` owns camera, animation, picking and visibility. |
 
 Node runs the server's TypeScript directly by stripping the types, so imports name `.ts` files and only erasable syntax is allowed. The browser code is bundled by Vite. `npm run typecheck` checks both sides against the contracts.
@@ -84,7 +84,7 @@ A minimized window stays mounted, inert and out of sight, which keeps its select
 
 - **Three separate things.** `state` is observed, with a `reason` and the evidence's timestamp. Priority is inferred in `shared/sessions.ts`. Snoozes and dismissals are browser preferences and never rewrite `state`.
 - **Unknown is not zero.** A failed GitHub read removes the matches and reports `unavailable`. The briefing only says that nothing needs you when every source in use could be read.
-- **Reads and commands are separate.** Every GET is free of side effects on agents. The two POST routes are `/api/reply` and `/api/checkpoint`. Neither is retried automatically.
+- **Reads and commands are separate.** Every GET is free of side effects on agents. The POST routes are `/api/reply`, `/api/checkpoint` and optional local `/api/transcribe`. Only the first can contact an agent. Replies are never retried automatically.
 - **Stable identities.** Sessions use provider plus thread ID, child tasks the agent ID, PRs their URL. Journal events are unique by session, kind and provider timestamp, so rereading a log after a restart adds nothing.
 - **Scope applies when reading.** Each journal row, including PRs, keeps the session, provider and directory it came from. Reads filter by the projects and providers watched now, and leave out PRs unless a current GitHub read confirms their account.
 - **The tour never acts.** It opens views and points at controls. Replies, snoozes and check-ins are left to the person.

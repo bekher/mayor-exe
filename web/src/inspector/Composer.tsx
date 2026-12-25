@@ -1,4 +1,12 @@
-import { useId, useSyncExternalStore, type KeyboardEvent } from 'react';
+import { voice } from '../live/voice.ts';
+import {
+  useLayoutEffect,
+  useRef,
+  useState,
+  useId,
+  useSyncExternalStore,
+  type KeyboardEvent,
+} from 'react';
 import type { ReplyStatus, Session } from '../../../shared/contracts.ts';
 import { sendReply } from '../live/api.ts';
 import ui from '../ui/ui.module.css';
@@ -60,6 +68,36 @@ export function Composer({ session: t, demo }: { session: Session; demo?: boolea
     draftOf(t.id),
   );
   const statusId = useId();
+  const box = useRef<HTMLDivElement>(null);
+  const [preview, setPreview] = useState<string | null>(null);
+  const recording = preview !== null;
+  useLayoutEffect(() => {
+    if (!voice || demo || !box.current) return;
+    const root = box.current;
+    const input = root.querySelector('textarea')!;
+    const view = {
+      box: root,
+      input,
+      send: root.querySelector('button')!,
+      status: root.querySelector<HTMLElement>('[data-voice]')!,
+      get pending() {
+        return draftOf(t.id).pending;
+      },
+      feedback: '',
+      paint() {
+        voice?.paint(view, '');
+      },
+      sync(active: boolean) {
+        setPreview(active ? input.value : null);
+        if (!active) update(t.id, { text: input.value, feedback: view.feedback });
+      },
+    };
+    return voice.attach(view);
+  }, [demo, t.id]);
+  useLayoutEffect(() => {
+    const mic = box.current?.querySelector<HTMLButtonElement>('.mic');
+    if (mic && !recording) mic.disabled = pending;
+  }, [pending, recording]);
   const hint = demo
     ? 'Demo · replies are simulated and reach no agent'
     : !t.replyToken
@@ -76,16 +114,16 @@ export function Composer({ session: t, demo }: { session: Session; demo?: boolea
     )
       return;
     e.preventDefault();
-    send(t, demo);
+    if (!recording) send(t, demo);
   }
   return (
-    <div className={css.composer}>
+    <div ref={box} className={css.composer}>
       <textarea
         className={ui.field}
         rows={2}
         maxLength={8000}
-        value={text}
-        readOnly={pending}
+        value={preview ?? text}
+        readOnly={pending || recording}
         placeholder={demo ? 'Simulate a reply…' : 'Reply to ' + t.provider + '…'}
         aria-label={'Reply to ' + t.provider + ' · ' + t.text}
         aria-describedby={statusId}
@@ -95,12 +133,13 @@ export function Composer({ session: t, demo }: { session: Session; demo?: boolea
       <button
         type="button"
         className={ui.button}
-        disabled={pending || !text.trim() || (!t.replyToken && !demo)}
-        onClick={() => send(t, demo)}
+        disabled={!recording && (pending || !text.trim() || (!t.replyToken && !demo))}
+        onClick={() => (recording ? voice?.cancel() : send(t, demo))}
       >
-        {demo ? 'Simulate' : 'Send'}
+        {recording ? 'Cancel' : demo ? 'Simulate' : 'Send'}
       </button>
-      <small id={statusId} role="status">
+      {voice && !demo && <small data-voice />}
+      <small hidden={recording} id={statusId} role="status">
         {feedback || hint}
       </small>
     </div>
