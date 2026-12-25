@@ -1,8 +1,7 @@
-import { voice } from '../live/voice.ts';
 import type { ReplyStatus } from '../../../shared/contracts.ts';
 import type { SessionView } from '../../../shared/sessions.ts';
 import { sendReply } from '../live/api.ts';
-import { PUBLIC_DEMO } from '../live/edition.ts';
+import { PUBLIC_DEMO, voice } from '../live/edition.ts';
 import { button, el } from './dom.ts';
 
 /** The tour recognises a simulated reply by this. */

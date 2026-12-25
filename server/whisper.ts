@@ -3,9 +3,10 @@ import { accessSync, constants } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 
+export const modelFile = 'ggml-small.en.bin';
 // Reuse the original installation when upgrading from Bekher City.
 function model() {
-  const file = (dir: string) => join(homedir(), '.cache', dir, 'ggml-small.en.bin');
+  const file = (dir: string) => join(homedir(), '.cache', dir, modelFile);
   return readable(file('mayor-exe'), constants.R_OK)
     ? file('mayor-exe')
     : file('bekher-city');
@@ -26,7 +27,7 @@ function readable(path: string, mode: number) {
     return false;
   }
 }
-function binary() {
+export function binary() {
   return paths
     .filter((p) => p.startsWith('/'))
     .map((p) => join(p, 'whisper-cli'))

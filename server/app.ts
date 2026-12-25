@@ -224,11 +224,7 @@ export function createCity({
         try {
           page = readFileSync(join(dist, path), 'utf8');
           // An attribute, because the policy allows no inline script.
-          if (!demo && transcribe)
-            page = page.replace(
-              '<head>',
-              '<head><script src="/assets/voice.js"></script>',
-            );
+          if (!demo && transcribe) page = page.replace('<html', '<html data-voice');
           if (greeting) page = page.replace('<html', '<html' + greeting);
         } catch {
           res.statusCode = 503;

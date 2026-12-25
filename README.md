@@ -63,7 +63,7 @@ Pull requests build and test both editions. In `bekher/mayor-exe`, only a push t
 
 **3D district.** An optional experiment with real geometry and four quarter-turn views. Q and E rotate. The roster always lists every session, including obscured buildings, and still works without WebGL. The City Map remains the default. See the [evaluation notes](docs/architecture.md#3d-evaluation).
 
-**Local dictation (optional).** On macOS with Homebrew, run `./setup-voice.sh` once, then restart with `npm start`. This installs whisper.cpp if needed and verifies the 488 MB English model in `~/.cache/mayor-exe/`. An existing Bekher City installation works without setup.
+**Local dictation (optional).** On macOS with Homebrew, run `npm run setup:voice` once, then restart with `npm start`. This installs whisper.cpp if needed and verifies the 488 MB English model in `~/.cache/mayor-exe/`. An existing Bekher City installation works without setup.
 
 In a live reply, click the microphone to start and stop, or hold the button or Ctrl+Shift+Space to talk. Allow microphone access on localhost. Check the waveform and select another input if needed. Chrome supports live previews. Other browsers may show text only after stopping. Each take stops after two minutes. Escape, Cancel or switching sessions restores your draft.
 

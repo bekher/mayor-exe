@@ -1,4 +1,4 @@
-import { voice } from '../live/voice.ts';
+import { voice } from '../live/edition.ts';
 import {
   useLayoutEffect,
   useRef,

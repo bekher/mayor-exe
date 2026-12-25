@@ -13,6 +13,7 @@ fictional story ──> demo/world.ts ──> demo/api.ts ──> the same deskt
 ```
 
 ```
+scripts/             optional setup commands
 server.ts            start command: settings, port, --launch, --demo
 server/              HTTP service, settings, journal, pull requests
   sessions/          provider logs, replies
@@ -23,6 +24,7 @@ shared/              contracts and rules used by the server and the browser
 web/*.html           one address per view; all three start the same desktop
 web/src/desktop/     windows, taskbar entries, addresses
 web/src/launch/      boot screen, welcome, guided tour
+web/src/voice/       local dictation controls, transcription and audio worklet
 web/src/live/        API client of the local service, polling
 web/src/demo/        its stand-in for the public demo
 web/src/city/        City Map: map, inspector, traffic
@@ -43,6 +45,9 @@ Browser tests sit next to the code in `web/src`.
 | `shared/briefing.ts` | Deterministic report from a snapshot and the journal. |
 | `server/app.ts` | Routes, request checks and browser policy. Listens on loopback only. |
 | `server/config.ts` | Settings from `.env.local`, next to `server.ts`. |
+| `scripts/setup-voice.ts` | Installs whisper.cpp and verifies the local model before replacing it. |
+| `web/src/voice` | Microphone controls, recording lifecycle, live drafts and a separately compiled audio worklet. Only the local edition imports these modules. |
+| `server/whisper.ts` | Validates mono PCM input and runs local transcription. |
 | `server/pulls.ts` | One fixed read-only GitHub query and PR matching with evidence. |
 | `server/journal.ts` | SQLite event journal, check-in time, observation gaps. |
 | `server/sessions/observer.ts` | Reads Codex and Claude logs into sessions, bounded histories and journal events. |

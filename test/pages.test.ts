@@ -15,7 +15,7 @@ const planted = {
   VITE_PLANTED: 'planted-value',
   GH_TOKEN: 'planted-token',
 };
-let dist;
+let dist: string;
 
 before(async () => {
   dist = mkdtempSync(join(tmpdir(), 'city-pages-'));
@@ -55,7 +55,7 @@ const files = () =>
     .filter((file) => file.isFile())
     .map((file) => join(file.parentPath, file.name).slice(dist.length + 1))
     .sort();
-const read = (name) => readFileSync(join(dist, name), 'utf8');
+const read = (name: string) => readFileSync(join(dist, name), 'utf8');
 
 test('the public build holds web files, the license and the notices, and nothing else', () => {
   const names = files();
@@ -125,6 +125,8 @@ test('it contains no service, request, private value or link to a real agent', (
       'CITY_DISTRICTS',
       '/api/',
       'X-Mayor-Exe',
+      'getUserMedia',
+      'city-mic',
       // The Markdown library has a pattern with the bare word localhost.
       '//localhost',
       'localhost:',

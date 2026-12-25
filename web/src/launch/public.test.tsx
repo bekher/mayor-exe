@@ -25,6 +25,7 @@ import {
 // The public demo. Its data comes from the same stand-in service as in the other tests.
 vi.mock('../live/edition.ts', () => ({
   PUBLIC_DEMO: true,
+  voice: undefined,
   PREFERENCES_KEY: 'mayor-exe-public-demo-snoozes-v1',
 }));
 vi.mock('./boot/Boot.tsx', () => ({
