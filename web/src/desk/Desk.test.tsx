@@ -429,17 +429,17 @@ test('narrow screens show one pane and keep the selection both ways', async () =
   expect(pane()).toBe('queue');
 });
 
-test('polling keeps scroll positions and the Desk never offers a reply form', async () => {
+test('polling keeps scroll positions and the selected reply draft', async () => {
   await start(snapshot([session(1), session(2)]));
+  const draft = screen.getByRole<HTMLTextAreaElement>('textbox', { name: /Reply to/ });
+  fireEvent.change(draft, { target: { value: 'Run tests' } });
   queue().scrollTop = 70;
   detail().scrollTop = 90;
   served = snapshot([session(1, { event: 'More' }), session(2)]);
   await poll();
   expect([queue().scrollTop, detail().scrollTop]).toEqual([70, 90]);
-  expect(document.querySelector('textarea')).toBeNull();
-  expect(
-    screen.getByRole('link', { name: 'Open in city to reply' }).getAttribute('href'),
-  ).toBe('/#Codex-1');
+  expect(document.querySelector('textarea')).toBe(draft);
+  expect(draft.value).toBe('Run tests');
   fireEvent.click(screen.getByText('Agent 2'));
   expect(detail().scrollTop).toBe(0);
 });

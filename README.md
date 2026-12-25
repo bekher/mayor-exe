@@ -55,7 +55,7 @@ Pull requests build and test both editions. In `bekher/mayor-exe`, only a push t
 
 **City Map.** Each visible open session has an office with a rooftop robot, blue for Codex and orange for Claude. Select a district for its roster or a building for the conversation. Green markers show active offices and their background agents. Press N for the next possible intervention, 0 for the overview and Escape to back out. The inspector can be minimized to the bottom bar too, and keeps its draft. `/#Claude-<session UUID>` or `/#Codex-<thread UUID>` links to a session.
 
-**Work Desk.** Read-only. Search titles, updates, directories, PRs and session IDs, and filter by status or project. Arrow keys move through the queue and `/` jumps to search. `/desk.html#<session ID>` links to a session. Snooze and dismiss only affect this browser, and a new event brings the session back.
+**Work Desk.** Reply directly to a selected live session. Search titles, updates, directories, PRs and session IDs, and filter by status or project. Arrow keys move through the queue and `/` jumps to search. `/desk.html#<session ID>` links to a session. Snooze and dismiss only affect this browser, and a new event brings the session back.
 
 **Open PRs.** Needs `CITY_GITHUB=on`. Counts visible sessions linked to your open pull requests, including drafts, each session once. While the desk is open, the server uses your `gh` login at most once a minute to read your 100 most recently updated open PRs with a fixed query. It sends no prompts, paths or transcript text. Every match shows its evidence: a PR link recorded by the provider, an exact URL in an agent message, or the same source repository and branch. Default branches never match. A mention can be incidental, and a match is not proof of authorship. A question mark means GitHub is off or could not be read, not that there are no PRs.
 
@@ -63,7 +63,13 @@ Pull requests build and test both editions. In `bekher/mayor-exe`, only a push t
 
 **3D district.** An optional experiment with real geometry and four quarter-turn views. Q and E rotate. The roster always lists every session, including obscured buildings, and still works without WebGL. The City Map remains the default. See the [evaluation notes](docs/architecture.md#3d-evaluation).
 
-**Replies.** Sent only from the city or 3D inspector with Send or Cmd/Ctrl+Enter. Claude needs a running session with Remote Control enabled. Codex queues to the exact thread and tries to resume it. A reply can trigger work under the agent's existing permissions. Acceptance doesn't guarantee that the agent has started, and an uncertain delivery is never resent for you.
+**Local dictation (optional).** On macOS with Homebrew, run `npm run setup:voice` once, then restart with `npm start`. This installs whisper.cpp if needed and verifies the 488 MB English model in `~/.cache/mayor-exe/`. An existing Bekher City installation works without setup.
+
+In a live reply, click the microphone to start and stop, or hold the button or Ctrl+Shift+Space to talk. Allow microphone access on localhost. Check the waveform and select another input if needed. Chrome supports live previews. Other browsers may show text only after stopping. Each take stops after two minutes. Escape, Cancel or switching sessions restores your draft.
+
+The browser sends audio to the loopback server for local transcription. Whisper reads it from memory. The final pass replaces the selected text or inserts at the cursor. Review the draft before sending. Demos skip dictation.
+
+**Replies.** Send from the Work Desk, City Map or 3D inspector with Send or Cmd/Ctrl+Enter. Claude needs a running session with Remote Control enabled. Codex queues to the exact thread and tries to resume it. A reply can trigger work under the agent's existing permissions. Acceptance doesn't guarantee that the agent has started, and an uncertain delivery is never resent for you.
 
 ## Limits
 

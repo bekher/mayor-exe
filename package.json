@@ -15,11 +15,12 @@
     "launch": "node server.ts --launch",
     "predemo": "npm run build",
     "demo": "node server.ts --demo",
-    "format": "prettier --write server.ts server vite.config.ts vite.pages.config.ts shared/demo shared/logs web",
+    "format": "prettier --write server.ts server vite.config.ts vite.pages.config.ts shared/demo shared/logs web scripts test",
     "typecheck": "tsc -p .",
-    "test:server": "node --test test/*.test.js",
+    "test:server": "node --test test/*.test.ts",
     "test:web": "vitest run",
-    "test": "npm run typecheck && npm run test:server && npm run test:web"
+    "test": "npm run typecheck && npm run test:server && npm run test:web",
+    "setup:voice": "node scripts/setup-voice.ts"
   },
   "dependencies": {
     "markdown-it": "^15.1.1",
@@ -30,6 +31,7 @@
   "devDependencies": {
     "@testing-library/dom": "^10.4.2",
     "@testing-library/react": "^16.3.3",
+    "@types/jsdom": "^21.1.7",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",

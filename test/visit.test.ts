@@ -7,9 +7,9 @@ import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { JSDOM, VirtualConsole } from 'jsdom';
 import { build } from 'vite';
-import { complete, installGlobals, wait } from './page.js';
+import { complete, installGlobals, wait } from './page.ts';
 
-let dist;
+let dist: string;
 before(async () => {
   dist = mkdtempSync(join(tmpdir(), 'city-visit-'));
   await build({
@@ -20,10 +20,10 @@ before(async () => {
 });
 after(() => rmSync(dist, { recursive: true, force: true }));
 
-async function visit(t, address, base = '/') {
+async function visit(t: test.TestContext, address: string, base = '/') {
   const url = new URL(base + address.slice(1), 'https://city.example');
-  const requests = [];
-  const errors = [];
+  const requests: unknown[] = [];
+  const errors: string[] = [];
   const html = readFileSync(
     join(dist, url.pathname.slice(base.length) || 'index.html'),
     'utf8',
@@ -60,10 +60,10 @@ async function visit(t, address, base = '/') {
     window.close();
     rmSync(copy, { recursive: true, force: true });
   });
-  const entry = document.querySelector('script[type=module]').getAttribute('src');
+  const entry = document.querySelector('script[type=module]')!.getAttribute('src')!;
   await import(pathToFileURL(join(copy, entry)).href);
 
-  const until = async (check) => {
+  const until = async <T>(check: () => T) => {
     for (let i = 0; i < 500; i++) {
       const value = check();
       if (value) return value;
@@ -72,15 +72,19 @@ async function visit(t, address, base = '/') {
     const shown = document.body.textContent.slice(0, 500);
     assert.fail(['Timed out waiting for ' + check, ...errors, shown].join('\n'));
   };
-  const $ = (selector) => document.querySelector(selector);
-  const button = (text) =>
-    [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === text);
+  const $ = <T extends HTMLElement = HTMLElement>(selector: string) =>
+    document.querySelector<T>(selector)!;
+  const button = (text: string) =>
+    [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === text)!;
   return { window, document, $, button, until, requests, errors };
 }
 
-function checkPaths(page, base) {
+function checkPaths(page: Awaited<ReturnType<typeof visit>>, base: string) {
   for (const link of page.document.querySelectorAll('a[href], script[src], link[href]')) {
-    const url = new URL(link.href || link.src, page.window.location.href);
+    const url = new URL(
+      link.getAttribute('href') || link.getAttribute('src')!,
+      page.window.location.href,
+    );
     if (url.origin === page.window.location.origin)
       assert.ok(url.pathname.startsWith(base), url.pathname);
   }
@@ -121,21 +125,23 @@ test('a visit boots, welcomes with real counts, answers a reply and never uses t
   // The same numbers as on the map behind the welcome.
   const counts = Object.fromEntries(
     [...document.querySelectorAll('dl > div')].map((row) => [
-      row.querySelector('dt').textContent,
-      row.querySelector('dd').textContent,
+      row.querySelector('dt')!.textContent,
+      row.querySelector('dd')!.textContent,
     ]),
   );
   await until(() => /^[1-9]/.test($('#crew').textContent));
   assert.equal($('#crew').textContent, counts['Open sessions'] + ' agents');
   assert.match($('#next').textContent, new RegExp('· ' + counts['Need you'] + ' need'));
   assert.equal($('#demo').hidden, false);
-  const get = $('header a[href="https://github.com/bekher/mayor-exe"]');
+  const get = $<HTMLAnchorElement>(
+    'header a[href="https://github.com/bekher/mayor-exe"]',
+  );
   assert.equal(get.rel, 'noopener noreferrer');
 
   button('Leave me to it').click();
   await until(() => !button('Leave me to it'));
   $('#next').click();
-  const input = await until(() => $('.composer textarea'));
+  const input = await until(() => $<HTMLTextAreaElement>('.composer textarea'));
   input.value = 'Hello <img src=x onerror=alert(1)>';
   input.dispatchEvent(new window.Event('input'));
   $('.composer button').click();
@@ -153,7 +159,7 @@ for (const [address, title, ready] of [
   ['/desk.html', 'Work desk', () => 'article'],
   ['/desk.html#briefing', 'Work desk', () => '[data-tour="check-in"]:not([disabled])'],
   ['/district.html', '3D district', () => 'section select:not([disabled])'],
-])
+] as const)
   test(address + ' opens directly from a file, without a boot screen', async (t) => {
     const page = await visit(t, address, '/mayor-exe/');
     await page.until(() => page.$(ready()));

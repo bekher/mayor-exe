@@ -57,7 +57,7 @@ function rowAfter(key: string, at: number, last: number) {
   }
 }
 
-/** A read-only queue. Replies are written in the city. */
+/** Session queue and reply inspector. */
 export function Desk() {
   const { active: visible, minimize, close } = useWindow();
   const city = useCity({ pulls: true, active: visible });
@@ -288,7 +288,12 @@ export function Desk() {
                   >
                     ‹ Back to queue
                   </button>
-                  <Inspector session={active} now={city.now} city={city} />
+                  <Inspector
+                    replies={!city.snapshot?.demo}
+                    session={active}
+                    now={city.now}
+                    city={city}
+                  />
                 </div>
               </article>
             )}

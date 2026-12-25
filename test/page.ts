@@ -1,4 +1,5 @@
 // Runs a built page: jsdom has the document, Node runs the module scripts.
+import type { DOMWindow } from 'jsdom';
 import { runInNewContext } from 'node:vm';
 
 export const wait = setTimeout;
@@ -7,20 +8,23 @@ const repeat = setInterval;
 const language = new Set(runInNewContext('Object.getOwnPropertyNames(globalThis)'));
 
 /** What jsdom lacks. Drawing is stubbed, and reduced motion is on. */
-export function complete(window) {
-  const createImageData = (width, height) => ({
+export function complete(window: DOMWindow) {
+  const createImageData = (width: number, height: number) => ({
     width,
     height,
     data: new Uint8ClampedArray(width * height * 4),
   });
-  window.HTMLCanvasElement.prototype.getContext = function (kind) {
-    if (kind !== '2d') return null;
-    const known = { canvas: this, createImageData };
-    return new Proxy(known, {
-      get: (_, name) => known[name] ?? (() => {}),
-      set: () => true,
-    });
-  };
+  Object.defineProperty(window.HTMLCanvasElement.prototype, 'getContext', {
+    configurable: true,
+    value: function (this: HTMLCanvasElement, kind: string) {
+      if (kind !== '2d') return null;
+      const known = { canvas: this, createImageData };
+      return new Proxy(known, {
+        get: (_, name) => Reflect.get(known, name) ?? (() => {}),
+        set: () => true,
+      });
+    },
+  });
   window.HTMLCanvasElement.prototype.toDataURL = () => 'data:,';
   window.HTMLDialogElement.prototype.showModal = function () {
     this.open = true;
@@ -28,12 +32,13 @@ export function complete(window) {
   window.HTMLDialogElement.prototype.close = function () {
     this.open = false;
   };
-  window.matchMedia = () => Object.assign(new window.EventTarget(), { matches: true });
+  window.matchMedia = () =>
+    Object.assign(new window.EventTarget(), { matches: true }) as MediaQueryList;
 }
 
 /** Gives Node the globals of the page. Returns a way to take them back. */
-export function installGlobals(window) {
-  const saved = new Map();
+export function installGlobals(window: DOMWindow) {
+  const saved = new Map<string, PropertyDescriptor | undefined>();
   // Node's own event and abort classes do not work with the elements of jsdom.
   const names = new Set([
     ...Object.getOwnPropertyNames(window),
@@ -63,17 +68,18 @@ export function installGlobals(window) {
     });
   }
   // The page ends with its test, and so does its polling.
-  const timers = new Set();
-  globalThis.setInterval = (...args) => {
-    const timer = repeat(...args);
-    timers.add(timer);
-    return timer;
-  };
-  globalThis.setTimeout = (...args) => {
-    const timer = wait(...args);
-    timers.add(timer);
-    return timer;
-  };
+  const timers = new Set<ReturnType<typeof setTimeout>>();
+  function tracked<T extends typeof setTimeout | typeof setInterval>(timer: T): T {
+    return new Proxy(timer, {
+      apply(target, receiver, args) {
+        const handle = Reflect.apply(target, receiver, args);
+        timers.add(handle);
+        return handle;
+      },
+    });
+  }
+  globalThis.setInterval = tracked(repeat);
+  globalThis.setTimeout = tracked(wait);
   return async () => {
     // What React has started ends while the page still has its globals. Otherwise it would
     // go on in the next page, and write its address there.
@@ -84,7 +90,7 @@ export function installGlobals(window) {
     timers.forEach(clearTimeout);
     for (const [name, descriptor] of saved) {
       if (descriptor) Object.defineProperty(globalThis, name, descriptor);
-      else delete globalThis[name];
+      else Reflect.deleteProperty(globalThis, name);
     }
   };
 }

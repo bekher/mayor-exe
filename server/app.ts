@@ -1,3 +1,4 @@
+import { voiceReady, transcriber, maxAudioBytes } from './whisper.ts';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -28,6 +29,7 @@ export interface CityOptions {
   readOrigin?: ReadOrigin;
   run?: Run;
   verify?: Verify;
+  transcribe?: ReturnType<typeof transcriber>;
 }
 
 // Each page starts the same desktop. Its address decides what is open.
@@ -58,6 +60,7 @@ export function createCity({
   readOrigin,
   run,
   verify,
+  transcribe = demo || !voiceReady() ? undefined : transcriber(),
 }: CityOptions) {
   const { roots, districts, providers, github = false } = config;
   const scan = observer(roots, home, { providers });
@@ -124,21 +127,37 @@ export function createCity({
       return deny(403);
     const path = url.split('?')[0].slice(1) || 'index.html';
     try {
-      if (req.method === 'POST' && ['api/reply', 'api/checkpoint'].includes(path)) {
+      const audio = path === 'api/transcribe';
+      if (
+        req.method === 'POST' &&
+        (audio || ['api/reply', 'api/checkpoint'].includes(path))
+      ) {
         if (
           h.origin !== 'http://' + h.host ||
           h['sec-fetch-site'] !== 'same-origin' ||
           h['x-mayor-exe'] !== '1' ||
-          h['content-type'] !== 'application/json'
+          h['content-type'] !== (audio ? 'application/octet-stream' : 'application/json')
         )
           return deny(403);
-        if (!h['content-length'] || Number(h['content-length']) > limit) return deny(413);
+        if (audio && (demo || !transcribe)) return deny(404);
+        const maximum = audio ? maxAudioBytes : limit;
+        if (!h['content-length'] || Number(h['content-length']) > maximum)
+          return deny(413);
         const chunks: Buffer[] = [];
         let size = 0;
         for await (const chunk of req as AsyncIterable<Buffer>) {
           size += chunk.length;
-          if (size > limit) return deny(413);
+          if (size > maximum) return deny(413);
           chunks.push(chunk);
+        }
+        if (audio && transcribe) {
+          const controller = new AbortController();
+          res.once('close', () => {
+            if (!res.writableEnded) controller.abort();
+          });
+          const result = await transcribe(Buffer.concat(chunks), controller.signal);
+          if (!res.destroyed) send(result);
+          return;
         }
         // Valid JSON, but nothing else is known about it. Each field is checked where it is used.
         let body: { [K in keyof ReplyRequest | 'at']?: unknown } | null;
@@ -174,8 +193,7 @@ export function createCity({
         const data = current();
         if (path === 'api/sessions') {
           if (url !== '/api/sessions?desk') return send(data);
-          // The Desk is read-only, so it gets no permission to reply.
-          const sessions = data.sessions.map(({ replyToken, ...t }) => t);
+          const sessions = data.sessions.map((t) => ({ ...t }));
           const pullStatus = pulls(sessions, scan.signals);
           return send({ ...data, sessions, pullStatus });
         }
@@ -206,6 +224,7 @@ export function createCity({
         try {
           page = readFileSync(join(dist, path), 'utf8');
           // An attribute, because the policy allows no inline script.
+          if (!demo && transcribe) page = page.replace('<html', '<html data-voice');
           if (greeting) page = page.replace('<html', '<html' + greeting);
         } catch {
           res.statusCode = 503;

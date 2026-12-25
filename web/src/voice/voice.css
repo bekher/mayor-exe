@@ -1,0 +1,90 @@
+div.voice-form:has(.mic) {
+  grid-template-columns: minmax(0, 1fr) 42px 65px;
+  column-gap: 5px;
+}
+div.voice-form button.mic {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  touch-action: none;
+  user-select: none;
+  background: var(--face, #c0c0c0);
+  color: navy;
+  box-shadow: var(--up);
+}
+div.voice-form .mic svg {
+  cursor: inherit;
+  pointer-events: none;
+}
+div.voice-form .mic:enabled:hover {
+  background: #e1e6f2;
+}
+div.voice-form .mic:enabled:is(:active, [aria-pressed='true']) {
+  background: #922632;
+  color: #fff;
+  box-shadow: var(--down);
+}
+div.voice-form .mic[aria-pressed='true'] svg {
+  display: none;
+}
+div.voice-form .mic[aria-pressed='true']::after {
+  content: '';
+  width: 13px;
+  height: 13px;
+  background: white;
+}
+div.voice-form button.mic:disabled {
+  cursor: wait;
+  color: #656565;
+}
+div.voice-form:has(.mic) button:not(.mic) {
+  padding-inline: 4px;
+}
+div.voice-form:has(.mic) small {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-height: 18px;
+}
+div.voice-form [role='status'] {
+  flex: 1 1 140px;
+}
+div.voice-form select {
+  min-width: 0;
+  max-width: min(145px, 100%);
+  font: 12px system-ui;
+  padding: 3px 5px;
+  margin-left: auto;
+}
+div.voice-form canvas {
+  width: 82px;
+  height: 18px;
+  flex: none;
+  outline: 1px solid #808080;
+}
+div.voice-form .voice-time {
+  font:
+    bold 11px Menlo,
+    monospace;
+  color: #8d1725;
+}
+.voice-time:empty {
+  display: none;
+}
+@media (max-width: 420px) {
+  div.voice-form:has(.mic) {
+    grid-template-columns: minmax(0, 1fr) 38px 56px;
+    column-gap: 3px;
+  }
+  div.voice-form canvas {
+    width: 62px;
+  }
+}
+
+.voice-form small:has(.voice-time) {
+  grid-column: 1/-1;
+}
+.voice-form small[hidden] {
+  display: none !important;
+}
