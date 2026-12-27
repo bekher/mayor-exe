@@ -127,6 +127,7 @@ test('new messages follow the bottom only when the reader was there', async () =
   rerender(<Reader session={session(1, 2)} />);
   await requests[1].answer(history('one', 'two'));
   expect(log().scrollTop).toBe(300);
+  expect(screen.getByRole('button', { name: 'New output ↓' })).toBeTruthy();
   log().scrollTop = 790;
   rerender(<Reader session={session(1, 3)} />);
   await requests[2].answer(history('one', 'two', 'three'));

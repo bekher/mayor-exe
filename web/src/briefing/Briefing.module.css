@@ -1,5 +1,5 @@
 .report {
-  max-width: 860px;
+  max-width: 1260px;
   margin: auto;
   padding-bottom: 20px;
 }
@@ -12,7 +12,7 @@
 }
 
 .report h3 {
-  margin: 24px 0 4px;
+  margin: 16px 0 2px;
   padding: 7px 12px;
   background: #edf3fb;
   color: #33476a;
@@ -54,9 +54,16 @@
   gap: 14px;
 }
 
+.top > :first-child {
+  margin-right: auto;
+}
+
 .report .headline {
-  margin: 14px 0;
-  font-size: 18px;
+  margin: 14px 0 8px;
+  padding: 10px 14px;
+  background: #253347;
+  color: #fff;
+  font-size: 16px;
   line-height: 1.5;
 }
 
@@ -67,9 +74,40 @@
   color: #5d3700;
 }
 
+/* The checkpoint only clears the change log. Keep open work alongside it. */
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+  gap: 24px;
+  margin-bottom: 16px;
+}
+
+.columns > :only-child {
+  grid-column: 1 / -1;
+}
+
+[data-section='decisions'] h3,
+[data-section='pinned'] h3 {
+  background: #fff0bb;
+  color: #60420b;
+}
+
+[data-section='running'] h3 {
+  background: #d7f6e6;
+  color: #07603b;
+}
+
+.item .preview {
+  margin: 6px 0;
+  padding: 8px 12px;
+  background: #101620;
+  color: #e8edf6;
+  font: 14px/1.5 var(--mono);
+}
+
 /* Items */
 .item {
-  padding: 12px;
+  padding: 10px 12px;
   border-bottom: 1px solid #dfe6f1;
   overflow-wrap: anywhere;
 }
@@ -108,9 +146,33 @@
   white-space: pre;
 }
 
-@media (max-width: 750px) {
+@media (max-width: 850px) {
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
   .title button,
   .agent {
     min-height: 32px;
   }
+}
+
+.pin {
+  color: #794400;
+  font-size: 13px;
+}
+
+.handoff {
+  order: 1;
+  flex: 1 0 100%;
+  min-width: 0;
+  background: #eaf0f8;
+  padding: 12px;
+}
+
+.handoff textarea {
+  width: 100%;
+  margin: 6px 0;
+  font: 13px/1.5 var(--mono);
+  resize: vertical;
 }

@@ -53,6 +53,14 @@ export function Actions({ session: t, city, replies }: Props) {
         </button>
       )}
 
+      <button
+        type="button"
+        className={ui.button}
+        onClick={() => setBlocked(!city.pin(t, !t.pinned))}
+        title="Keep in Pinned while this session is on the desk. Saved in this browser."
+      >
+        {t.pinned ? 'Unpin' : 'Pin for follow-up'}
+      </button>
       {t.hidden ? (
         <button
           type="button"

@@ -2,6 +2,22 @@
   overflow-wrap: anywhere;
 }
 
+.inspector[data-desk='true'] {
+  display: flex;
+  flex-direction: column;
+  flex: 1 0 0;
+  min-height: 0;
+}
+
+.inspector[data-desk='true'] > * {
+  flex-shrink: 0;
+}
+
+.inspector[data-desk='true'] > [data-fill='true'][data-wide='false'] {
+  min-height: 230px;
+  margin-top: 10px;
+}
+
 .inspector small {
   display: block;
 }
@@ -102,13 +118,21 @@
 }
 
 /* Evidence, reply form and actions */
+.meta {
+  color: var(--muted);
+  font-size: 13px;
+  margin: 8px 0;
+}
+
+.meta summary {
+  cursor: pointer;
+}
+
 .meta small {
   margin: 4px 0;
 }
 
 .footer {
-  position: sticky;
-  bottom: 0;
   padding: 0 6px;
   background: var(--face);
   box-shadow: 0 -1px #8595a8;

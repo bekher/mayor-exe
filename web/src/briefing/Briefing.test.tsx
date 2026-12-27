@@ -52,6 +52,7 @@ const city: City = {
   status: '',
   hide: () => true,
   restore: () => true,
+  pin: () => true,
 };
 const journal: Journal = {
   available: true,
@@ -222,4 +223,39 @@ test('an unreadable journal is unknown, not empty', async () => {
   expect(
     screen.getByRole('button', { name: 'Mark as caught up' }).hasAttribute('disabled'),
   ).toBe(true);
+});
+
+test('Dot preview is a frozen, editable selection of visible pins and never sent', async () => {
+  const fetch = serve(() => journal);
+  const writeText = vi.fn(async (_: string) => {});
+  vi.stubGlobal('navigator', { clipboard: { writeText } });
+  const sessions = [
+    {
+      ...city.sessions[0],
+      pinned: true,
+      event: 'Use <tag> here?',
+      replyToken: 'private-token',
+    },
+    { ...city.sessions[1], pinned: true, hidden: true, event: 'Do not include' },
+    { ...city.sessions[1], id: 'other', event: 'Not pinned' },
+  ];
+  const show = (sessions: City['sessions']) => (
+    <Briefing city={{ ...city, sessions }} onOpen={() => {}} />
+  );
+  const { rerender } = render(show(sessions));
+  fireEvent.click(await screen.findByRole('button', { name: 'Prepare for Dot' }));
+  expect(writeText).not.toHaveBeenCalled();
+  const input = screen.getByRole<HTMLTextAreaElement>('textbox', {
+    name: 'Handoff draft',
+  });
+  const before = input.value;
+  expect(before).toContain('Use <tag> here?');
+  expect(before).not.toMatch(/Do not include|Not pinned|private-token|demo\/app|Codex-1/);
+  rerender(show(city.sessions));
+  expect(input.value).toBe(before);
+  fireEvent.change(input, { target: { value: 'Reviewed draft' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Copy draft' }));
+  await screen.findByText(/Copied\. Paste/);
+  expect(writeText).toHaveBeenCalledWith('Reviewed draft');
+  expect(posts(fetch)).toEqual([]);
 });

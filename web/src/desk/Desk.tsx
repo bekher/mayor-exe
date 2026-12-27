@@ -9,6 +9,7 @@ import type { Snapshot } from '../../../shared/contracts.ts';
 import {
   found,
   matches,
+  needsYou,
   type Filter,
   type SessionView,
 } from '../../../shared/sessions.ts';
@@ -24,6 +25,7 @@ import { useWindowEvent } from '../ui/useWindowEvent.ts';
 import { readAddress, writeAddress } from './address.ts';
 import css from './Desk.module.css';
 import { Filters } from './Filters.tsx';
+import { LiveOutput, type Choices } from './LiveOutput.tsx';
 import { Queue } from './Queue.tsx';
 import { StatusBar } from './StatusBar.tsx';
 import { Toolbar, type View } from './Toolbar.tsx';
@@ -64,7 +66,8 @@ export function Desk() {
   const { snapshot } = city;
 
   const [asked] = useState(readAddress);
-  const [view, setView] = useState<View>(asked.briefing ? 'briefing' : 'queue');
+  const [view, setView] = useState<View>(asked.view);
+  const [choices, setChoices] = useState<Choices>({});
   const [filter, setFilter] = useState<Filter>('All sessions');
   const [query, setQuery] = useState('');
   const [chosen, setProject] = useState('');
@@ -88,7 +91,10 @@ export function Desk() {
   const pool = city.sessions.filter(
     (t) => (!project || t.i === Number(project)) && found(t, query),
   );
+  // Put decisions ahead of running jobs without changing the map or district order.
   const rows = pool.filter((t) => matches(t, filter));
+  if (filter === 'All sessions')
+    rows.sort((a, b) => Number(needsYou(b)) - Number(needsYou(a)));
   const active = rows.find((t) => t.id === selected) ?? rows[0];
   const activeId = active?.id;
 
@@ -119,9 +125,9 @@ export function Desk() {
 
   /** Shows what the address names, unless it is there already or names nothing. */
   function follow(stale?: Snapshot | null) {
-    const { briefing, session } = readAddress();
+    const { view: next, session } = readAddress();
     const there = view === 'queue' && session === activeId && !missing;
-    if (briefing) choose('briefing');
+    if (next !== 'queue') choose(next);
     else if (session === QUEUE) {
       choose('queue');
       setPane('queue');
@@ -133,7 +139,7 @@ export function Desk() {
     if (!visible) return;
     // A dead link stays in the address until something else is chosen.
     if (view === 'queue' && (!snapshot || request || missing)) return;
-    writeAddress(view === 'briefing', activeId);
+    writeAddress(view, activeId);
   }, [visible, view, pane, activeId, missing, request, !snapshot]);
 
   const currentRow = () => list.current?.querySelector<HTMLElement>('[aria-current]');
@@ -166,7 +172,7 @@ export function Desk() {
     setPane('detail');
     focusNext.current = 'detail';
   }
-  function openFromBriefing(id: string) {
+  function openSession(id: string) {
     setRequest({ id });
     focusNext.current = 'row';
   }
@@ -215,7 +221,7 @@ export function Desk() {
   return (
     <div
       className={ui.window + ' ' + css.desk}
-      data-pane={view === 'queue' ? pane : 'briefing'}
+      data-pane={view === 'queue' ? pane : view}
     >
       <TitleBar
         title="Work desk"
@@ -243,9 +249,16 @@ export function Desk() {
         onEnterQueue={() => currentRow()?.focus()}
       />
 
-      {view === 'briefing' ? (
+      {view === 'live' ? (
+        <LiveOutput
+          city={city}
+          onOpen={openSession}
+          choices={choices}
+          onChoose={(provider, id) => setChoices((old) => ({ ...old, [provider]: id }))}
+        />
+      ) : view === 'briefing' ? (
         <div className={ui.sunken + ' ' + css.briefing}>
-          <Briefing city={city} onOpen={openFromBriefing} />
+          <Briefing city={city} onOpen={openSession} />
         </div>
       ) : (
         <>
@@ -289,6 +302,7 @@ export function Desk() {
                     ‹ Back to queue
                   </button>
                   <Inspector
+                    fill
                     replies={!city.snapshot?.demo}
                     session={active}
                     now={city.now}

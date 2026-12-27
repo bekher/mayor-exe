@@ -1,6 +1,12 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { History, HistoryEntry, Provider } from '../../../shared/contracts.ts';
-import { plural, shortTime, type SessionView } from '../../../shared/sessions.ts';
+import {
+  activityLabel,
+  working,
+  plural,
+  shortTime,
+  type SessionView,
+} from '../../../shared/sessions.ts';
 import { useWindow } from '../desktop/window.ts';
 import { fetchHistory } from '../live/api.ts';
 import { TitleBar } from '../ui/TitleBar.tsx';
@@ -11,6 +17,10 @@ import css from './Reader.module.css';
 interface Props {
   session: SessionView;
   demo?: boolean;
+  connected?: boolean;
+  fill?: boolean;
+  /** Keep a live monitor on this session when the user starts reading. */
+  onInspect?(): void;
 }
 
 /** The recent conversation. Keyed so one session's messages never show under another. */
@@ -23,10 +33,11 @@ const atBottom = (log: HTMLElement) =>
 const topIn = (log: HTMLElement, el: Element) =>
   el.getBoundingClientRect().top - log.getBoundingClientRect().top;
 
-function Conversation({ session: t, demo }: Props) {
+function Conversation({ session: t, demo, connected = true, fill, onInspect }: Props) {
   const { active } = useWindow();
   const [history, setHistory] = useState<History | null>(null);
   const [failed, setFailed] = useState(false);
+  const [unread, setUnread] = useState(false);
   const [wide, setWide] = useState(false);
 
   const box = useRef<HTMLDivElement>(null);
@@ -49,6 +60,7 @@ function Conversation({ session: t, demo }: Props) {
         if (el) {
           const pinned = atBottom(el),
             top = el.scrollTop;
+          setUnread(!pinned);
           restore.current = () => {
             el.scrollTop = pinned ? el.scrollHeight : top;
           };
@@ -79,6 +91,7 @@ function Conversation({ session: t, demo }: Props) {
       if (pinned) el.scrollTop = el.scrollHeight;
       else if (anchor) el.scrollTop += topIn(el, anchor) - offset;
     };
+    if (!wide) onInspect?.();
     setWide(!wide);
   }
   function close() {
@@ -114,6 +127,7 @@ function Conversation({ session: t, demo }: Props) {
       ref={box}
       className={css.reader}
       data-wide={wide}
+      data-fill={fill}
       role={wide ? 'dialog' : undefined}
       aria-modal={wide || undefined}
       aria-label={wide ? 'Conversation' : undefined}
@@ -130,9 +144,10 @@ function Conversation({ session: t, demo }: Props) {
             className={ui.button}
             onClick={() => {
               log.current!.scrollTop = log.current!.scrollHeight;
+              setUnread(false);
             }}
           >
-            Latest ↓
+            {unread ? 'New output ↓' : 'Latest ↓'}
           </button>
           <button ref={expand} type="button" className={ui.button} onClick={toggle}>
             {wide ? 'Collapse' : 'Expand ↗'}
@@ -150,6 +165,10 @@ function Conversation({ session: t, demo }: Props) {
       <div
         ref={log}
         className={css.transcript}
+        onScroll={(e) => {
+          if (!atBottom(e.currentTarget)) onInspect?.();
+          else if (unread) setUnread(false);
+        }}
         tabIndex={0}
         role="region"
         aria-label="Recent messages"
@@ -161,6 +180,25 @@ function Conversation({ session: t, demo }: Props) {
           <Entry key={i} entry={entry} provider={t.provider} />
         ))}
       </div>
+      {(t.state === 'failed' ||
+        (t.state === 'decide' && t.event && !t.event.endsWith('?'))) && (
+        <div className={css.signal} data-state={t.state}>
+          {t.event || t.reason}
+        </div>
+      )}
+      {working(t) && (
+        <div className={css.activity}>
+          {connected ? (
+            <>
+              <i className={ui.spinner} aria-hidden="true" />
+              {activityLabel(t)}
+              <span>{t.background?.[0]?.tool ?? t.reason}</span>
+            </>
+          ) : (
+            'Disconnected · showing last activity'
+          )}
+        </div>
+      )}
     </div>
   );
 }

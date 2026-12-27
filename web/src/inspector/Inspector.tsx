@@ -20,15 +20,16 @@ interface Props {
   city: City;
   /** Adds the explicit reply form. Without it the inspector is read-only. */
   replies?: boolean;
+  fill?: boolean;
   onProject?: () => void;
 }
 
 /** Everything known about one session. The host decides size and scrolling. */
-export function Inspector({ session: t, now, city, replies, onProject }: Props) {
+export function Inspector({ session: t, now, city, replies, fill, onProject }: Props) {
   const demo = city.snapshot?.demo;
   // The key drops copy and storage feedback that belongs to another session.
   return (
-    <div className={css.inspector} key={t.id}>
+    <div className={css.inspector} key={t.id} data-desk={fill}>
       <div className={css.heading}>
         {onProject ? (
           <button type="button" className={ui.button} onClick={onProject}>
@@ -40,11 +41,11 @@ export function Inspector({ session: t, now, city, replies, onProject }: Props) 
         <span className={css.state} data-state={t.state}>
           {GROUPS[t.state]}
         </span>
+        <small>
+          {t.provider} · {t.label}
+        </small>
         {t.hidden && <span className={css.state}>{GROUPS.hidden}</span>}
       </div>
-      <small>
-        {t.provider} · {t.label}
-      </small>
       <h2 className={css.title}>{t.text}</h2>
 
       {!!t.background?.length && (
@@ -62,15 +63,16 @@ export function Inspector({ session: t, now, city, replies, onProject }: Props) 
         />
       )}
       <Pulls session={t} status={city.snapshot?.pullStatus} now={now} demo={demo} />
-      <Reader session={t} demo={demo} />
+      <Reader session={t} demo={demo} connected={city.connected} fill={fill} />
 
-      <div className={css.meta}>
+      <details className={css.meta}>
+        <summary>Session info</summary>
         <small>{t.reason}</small>
         <small>
           {new Date(t.at).toLocaleString()} · {t.cwd}
         </small>
         <small>{t.thread}</small>
-      </div>
+      </details>
       <div className={replies ? css.footer : undefined}>
         {replies && <Composer session={t} demo={demo} />}
         <Actions session={t} city={city} replies={replies} />

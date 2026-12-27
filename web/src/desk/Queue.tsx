@@ -3,6 +3,7 @@ import {
   activityLabel,
   ago,
   group,
+  needsYou,
   GROUPS,
   pullLabel,
   pullsKnown,
@@ -83,16 +84,27 @@ export function Queue({
               onClick={() => onOpen(t)}
             >
               <small>
+                {t.pinned && <span className={css.pin}>★ Pinned </span>}
                 {t.project} · {t.provider} · {ago(t.at, now)}
               </small>
               <b>{t.text}</b>
+              {needsYou(t) && (
+                <small className={css.preview}>
+                  {t.state === 'quiet' ? t.reason : t.event || t.reason}
+                </small>
+              )}
               {t.pulls?.map((pr) => (
                 <small key={pr.url} className={css.pull}>
                   {pullLabel(pr)}
                   {filter === 'Open PRs' && ' · ' + pr.title}
                 </small>
               ))}
-              {working(t) && <small className={css.activity}>▶ {activityLabel(t)}</small>}
+              {working(t) && (
+                <small className={css.activity}>
+                  {city.connected && <i className={ui.spinner} aria-hidden="true" />}{' '}
+                  {activityLabel(t)}
+                </small>
+              )}
             </button>
           </Fragment>
         ))}

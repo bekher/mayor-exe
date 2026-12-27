@@ -8,6 +8,7 @@ import type { City } from '../live/useCity.ts';
 import { PullTitle } from '../ui/PullTitle.tsx';
 import ui from '../ui/ui.module.css';
 import css from './Briefing.module.css';
+import { Handoff } from './Handoff.tsx';
 
 interface Props {
   city: City;
@@ -64,6 +65,13 @@ export function Briefing({ city, onOpen }: Props) {
     snapshot: city.snapshot,
     journal,
   });
+  const attention = sections.filter(
+    ({ id }) => id !== 'changes' && id !== 'running' && id !== 'pulls',
+  );
+  const updates = sections.filter((section) => !attention.includes(section));
+  const columns = attention.some((section) => section.items.length)
+    ? [attention, updates]
+    : [updates];
   const last = journal?.checkpoint
     ? shortTime(journal.checkpoint) + ' · ' + ago(journal.checkpoint, city.now)
     : '';
@@ -97,6 +105,7 @@ export function Briefing({ city, onOpen }: Props) {
               : last || 'No check-in yet · showing the last 24 hours'}
           </p>
         </div>
+        <Handoff sessions={city.sessions} />
         <button
           className={ui.button}
           data-tour="check-in"
@@ -119,36 +128,43 @@ export function Briefing({ city, onOpen }: Props) {
         </ul>
       )}
 
-      {sections.map(
-        ({ id, title, items }) =>
-          (!!items.length || id === 'changes') && (
-            <section key={id} aria-labelledby={'briefing-' + id}>
-              <h3 id={'briefing-' + id}>
-                {title}{' '}
-                <span>
-                  {id === 'changes' && !journal?.available ? '?' : items.length}
-                </span>
-              </h3>
-              {!items.length && (
-                <p className={css.meta}>
-                  {journal?.available ? 'Nothing recorded in this period.' : 'Unknown.'}
-                </p>
-              )}
-              <ul>
-                {items.map((item, k) => (
-                  <Item
-                    key={item.key}
-                    item={item}
-                    demo={city.snapshot?.demo}
-                    onOpen={onOpen}
-                    heading={item.project !== items[k - 1]?.project}
-                  />
-                ))}
-              </ul>
-            </section>
-          ),
-      )}
-
+      <div className={css.columns}>
+        {columns.map((column) => (
+          <div key={column[0].id}>
+            {column.map(
+              ({ id, title, items }) =>
+                (!!items.length || id === 'changes') && (
+                  <section key={id} data-section={id} aria-labelledby={'briefing-' + id}>
+                    <h3 id={'briefing-' + id}>
+                      {title}{' '}
+                      <span>
+                        {id === 'changes' && !journal?.available ? '?' : items.length}
+                      </span>
+                    </h3>
+                    {!items.length && (
+                      <p className={css.meta}>
+                        {journal?.available
+                          ? 'Nothing recorded in this period.'
+                          : 'Unknown.'}
+                      </p>
+                    )}
+                    <ul>
+                      {items.map((item, k) => (
+                        <Item
+                          key={item.key}
+                          item={item}
+                          demo={city.snapshot?.demo}
+                          onOpen={onOpen}
+                          heading={item.project !== items[k - 1]?.project}
+                        />
+                      ))}
+                    </ul>
+                  </section>
+                ),
+            )}
+          </div>
+        ))}
+      </div>
       <p className={css.meta}>
         {pulls !== null &&
           plural(pulls, 'unique open PR') + ' linked to visible sessions. '}
@@ -173,6 +189,7 @@ function Item({ item, heading, demo, onOpen }: ItemProps) {
     <li className={css.item}>
       {heading && <h4>{item.project}</h4>}
       <div className={css.title}>
+        {item.pinned && <span className={css.pin}>★ Pinned </span>}
         {item.url ? (
           <PullTitle url={item.url} title={item.title} demo={demo} />
         ) : only ? (
@@ -181,8 +198,10 @@ function Item({ item, heading, demo, onOpen }: ItemProps) {
           <b>{item.title}</b>
         )}
       </div>
-      <p>{item.detail}</p>
+      {item.preview && <p className={css.preview}>{item.preview}</p>}
+      <p className={item.preview ? css.meta : undefined}>{item.detail}</p>
       <time className={css.meta} dateTime={new Date(item.at).toISOString()}>
+        {item.provider && item.provider + ' · '}
         {shortTime(item.at)}
       </time>
       {item.url &&

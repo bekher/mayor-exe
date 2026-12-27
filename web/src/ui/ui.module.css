@@ -95,6 +95,23 @@ a.button:active,
   font: 14px/1.3 var(--ui);
 }
 
+.spinner {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  vertical-align: -0.12em;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: spin 1s steps(12) infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 /* Read aloud, but not shown */
 .spoken {
   position: absolute;

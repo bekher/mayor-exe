@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { Snapshot } from '../../../shared/contracts.ts';
-import { toViews, type Preferences, type SessionView } from '../../../shared/sessions.ts';
+import {
+  setHidden,
+  toViews,
+  type Preferences,
+  type SessionView,
+} from '../../../shared/sessions.ts';
 import { fetchSnapshot } from './api.ts';
 import { PREFERENCES_KEY, PUBLIC_DEMO } from './edition.ts';
 
@@ -23,6 +28,7 @@ export interface City {
   /** Hide until a time, or until the next event. Returns false when storage is blocked. */
   hide(t: SessionView, until: number): boolean;
   restore(t: SessionView): boolean;
+  pin(t: SessionView, pinned: boolean): boolean;
 }
 
 interface Options {
@@ -93,14 +99,25 @@ export function useCity({ pulls = false, active = true }: Options = {}): City {
   const hide = useCallback(
     (t: SessionView, until: number) =>
       save((p) => {
-        p[t.id] = { at: t.at, until };
+        setHidden(p, t, until);
       }),
     [save],
   );
   const restore = useCallback(
     (t: SessionView) =>
       save((p) => {
-        delete p[t.id];
+        setHidden(p, t, null);
+      }),
+    [save],
+  );
+
+  const pin = useCallback(
+    (t: SessionView, pinned: boolean) =>
+      save((prefs) => {
+        const old = prefs[t.id];
+        if (pinned) prefs[t.id] = { ...(old ?? { at: 0, until: 0 }), pinned: true };
+        else if (old?.until) prefs[t.id] = { at: old.at, until: old.until };
+        else delete prefs[t.id];
       }),
     [save],
   );
@@ -121,5 +138,5 @@ export function useCity({ pulls = false, active = true }: Options = {}): City {
       : snapshot.warnings.length
         ? 'Partial · ' + snapshot.warnings.join(' · ')
         : (snapshot.demo ? 'Demo · ' : 'Live · ') + seen;
-  return { snapshot, sessions, now, connected, status, hide, restore };
+  return { snapshot, sessions, now, connected, status, hide, restore, pin };
 }
