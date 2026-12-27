@@ -1,7 +1,7 @@
 // Deterministic "since last check-in" report. Every item carries its own
 // timestamp and evidence. No model, network call or action is involved.
 import type {Journal,JournalEvent,Snapshot} from './contracts.ts'
-import {activityLabel,ago,plural,pullLabel,pullsKnown,pullStage,shortTime,uniquePulls,working,
+import {GROUPS,activityLabel,ago,plural,pullLabel,pullsKnown,pullStage,shortTime,uniquePulls,working,
   type LinkedPull,type SessionView} from './sessions.ts'
 
 export interface BriefingItem {
@@ -9,13 +9,16 @@ export interface BriefingItem {
   key:string
   title:string
   detail:string
+  pinned?:boolean
+  preview?:string
+  provider?:SessionView['provider']
   project:string
   at:number
   /** Visible sessions to open in the Desk. */
   sessions:{id:string;text:string}[]
   url?:string
 }
-export type SectionId='decisions'|'changes'|'quiet'|'pulls'|'running'
+export type SectionId='pinned'|'decisions'|'changes'|'quiet'|'pulls'|'running'
 export interface Briefing {
   headline:string[]
   /** What this report leaves out. A source that failed or is incomplete also rules out an all-clear. */
@@ -36,7 +39,8 @@ export function buildBriefing({snapshot,sessions,journal,connected,now}:Input):B
   const visible=sessions.filter(t=>!t.hidden)
   const byId=new Map(sessions.map(t=>[t.id,t]))
   const about=(t:SessionView,detail:string,at=t.at,key=t.id):BriefingItem=>
-    ({key,title:t.text,detail,project:t.project,at,sessions:[link(t)]})
+    ({key,title:t.text,detail,project:t.project,at,sessions:[link(t)],provider:t.provider,pinned:t.pinned,
+      preview:key===t.id&&t.event&&!detail.includes(t.event)?t.event:undefined})
 
   const open=uniquePulls(visible)
   const known=pullsKnown(snapshot.pullStatus)
@@ -47,6 +51,7 @@ export function buildBriefing({snapshot,sessions,journal,connected,now}:Input):B
   const needsChanges=open.filter(({pr})=>pullStage(pr)==='changes')
   const waiting=open.filter(({pr})=>pullStage(pr)==='required')
 
+  const pinned=visible.filter(t=>t.pinned)
   const asking=visible.filter(t=>t.state==='decide')
   const failed=visible.filter(t=>t.state==='failed')
   const quiet=visible.filter(t=>t.state==='quiet')
@@ -70,6 +75,10 @@ export function buildBriefing({snapshot,sessions,journal,connected,now}:Input):B
     {id:'pulls',title:'Open pull requests',items:open.filter(p=>!needsChanges.includes(p)).map(pullItem)},
     {id:'running',title:'Still running',items:running.map(t=>about(t,stillWorking(t)))}
   ]
+  // Mark pins already covered by active sections in place, without a second copy.
+  const followUp=pinned.filter(t=>t.state==='done'||t.state==='waiting')
+  if(followUp.length)sections.splice(1,0,{id:'pinned',title:'Pinned for follow-up',
+    items:followUp.map(t=>about(t,GROUPS[t.state]))})
   for(const section of sections)section.items=groupProjects(section.items)
 
   const notices:string[]=[]
@@ -98,6 +107,7 @@ export function buildBriefing({snapshot,sessions,journal,connected,now}:Input):B
     quiet.length&&plural(quiet.length,'agent')+' went quiet.',
     quietTaskCount&&plural(quietTaskCount,'background task')+' went quiet.'
   ].filter(line=>typeof line==='string')
+  if(pinned.length)headline.push(plural(pinned.length,'session')+' pinned for follow-up.')
   if(!headline.length)headline.push(sourcesOk?'Nothing needs you right now.':
     'Nothing found that needs you, but some sources were unavailable.')
   const active=visible.filter(working).length

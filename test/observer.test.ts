@@ -589,3 +589,50 @@ test('settings separate public labels from project roots and reject ambiguous sc
   ])
     assert.throws(() => settings(input), /Invalid CITY_DISTRICTS/);
 });
+
+test('long final replies keep the question in the bounded signal, outside journal marks', () => {
+  const reply = 'Checked the sample. '.repeat(50) + '\n\nDeploy the demo?  ';
+  const a: Progress = {},
+    b: Progress = {};
+  claude(a, {
+    timestamp,
+    type: 'assistant',
+    message: { stop_reason: 'end_turn', content: [{ type: 'text', text: reply }] },
+  });
+  codex(b, event('task_complete', { last_agent_message: reply }));
+  for (const s of [a, b]) {
+    assert.equal(s.state, 'decide');
+    assert.equal(s.event?.length, 420);
+    assert.match(s.event!, /^….*Deploy the demo\?$/);
+    assert.doesNotMatch(JSON.stringify(s.mark), /Deploy/);
+  }
+});
+
+test('Claude previews exclude sidechains, metadata and hidden content', () => {
+  const s: Progress = {};
+  const message = (text: string, type = 'text') => ({
+    stop_reason: 'end_turn',
+    content: [{ type, text }],
+  });
+  claude(s, { type: 'assistant', timestamp, message: message('Ready?') });
+  for (const flags of [
+    { isSidechain: true },
+    { isMeta: true },
+    { isCompactSummary: true },
+  ]) {
+    claude(s, {
+      type: 'assistant',
+      timestamp,
+      ...flags,
+      message: message('Private note?'),
+    });
+    assert.equal(s.event, 'Ready?');
+    assert.equal(s.mark, undefined);
+  }
+  claude(s, {
+    type: 'assistant',
+    timestamp,
+    message: message('Private note?', 'thinking'),
+  });
+  assert.doesNotMatch(JSON.stringify(s), /Private/);
+});

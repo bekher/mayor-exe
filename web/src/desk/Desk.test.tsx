@@ -150,13 +150,13 @@ test('filters, counts and groups come from the searched pool', async () => {
       .getAllByRole('heading')
       .map((h) => h.textContent),
   ).toEqual([
-    'Working',
     'Error reported',
     'Possible input',
+    'Working',
     'Idle or interrupted',
     'Turn finished',
   ]);
-  expect(current()).toBe('Agent 2');
+  expect(current()).toBe('Agent 5');
   fireEvent.click(filter('Working'));
   expect(rows()).toEqual(['Agent 2', 'Agent 3']);
   expect(filter('Working').getAttribute('aria-pressed')).toBe('true');
@@ -576,4 +576,85 @@ test('dismissals made in the city show up when the Desk returns', async () => {
   );
   await desk.restore('/desk.html');
   expect(rows()).toEqual(['Agent 2']);
+});
+
+test('pins survive new activity, a snooze and a reload without storing session text', async () => {
+  const decision = session(1, { state: 'decide', event: 'Use the west gate?' });
+  await start(snapshot([decision]));
+  expect(within(queue()).getByText(decision.event)).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Pin for follow-up' }));
+  expect(count('Pinned')).toBe('1');
+  fireEvent.click(screen.getByRole('button', { name: 'Snooze 1h' }));
+  expect(count('Pinned')).toBe('0');
+  served = snapshot([{ ...decision, at: at + 1000, state: 'done', event: 'Opened.' }]);
+  await poll();
+  expect(count('Pinned')).toBe('1');
+  expect(localStorage.getItem(PREFERENCES_KEY)).not.toMatch(/west gate|Agent 1|Opened/);
+  cleanup();
+  await start(served, '#briefing');
+  expect(await screen.findByText('Opened.')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Agent 1' }));
+  fireEvent.click(filter('Pinned'));
+  expect(rows()).toEqual(['Agent 1']);
+  fireEvent.click(screen.getByRole('button', { name: 'Unpin' }));
+  expect(count('Pinned')).toBe('0');
+});
+
+test('live output follows both providers independently and opens the chosen session', async () => {
+  const one = session(1, { state: 'running', revision: 1 });
+  const two = session(2, {
+    id: 'Claude-2',
+    provider: 'Claude',
+    state: 'running',
+    revision: 2,
+  });
+  const three = session(3, { id: 'Claude-3', provider: 'Claude', at: at + 100 });
+  const hidden = session(4, { state: 'running', at: at + 200 });
+  localStorage.setItem(
+    PREFERENCES_KEY,
+    JSON.stringify({ [hidden.id]: { at: hidden.at, until: Number.MAX_SAFE_INTEGER } }),
+  );
+  await start(snapshot([one, two, three, hidden]), '#live');
+  const reads = () =>
+    vi
+      .mocked(fetch)
+      .mock.calls.map(([path]) => String(path))
+      .filter((p) => p.startsWith('/api/history'));
+  expect(reads().sort()).toEqual(['/api/history/Claude-2', '/api/history/Codex-1']);
+  expect(screen.getAllByRole('region', { name: 'Recent messages' })).toHaveLength(2);
+  expect(screen.getAllByText('Working', { exact: true })).toHaveLength(2);
+  served = snapshot([{ ...one, revision: 2 }, two, three]);
+  await poll();
+  expect(reads().slice(2)).toEqual(['/api/history/Codex-1']);
+  fireEvent.change(screen.getByRole('combobox', { name: 'Claude Code session' }), {
+    target: { value: three.id },
+  });
+  served = snapshot([one, { ...two, at: at + 200 }, three]);
+  await poll();
+  const claude = within(screen.getByRole('region', { name: 'Claude Code' }));
+  expect(claude.getByRole('heading', { name: three.text })).toBeTruthy();
+  fireEvent.click(claude.getByRole('button', { name: 'Open in queue →' }));
+  expect(current()).toBe(three.text);
+  fireEvent.click(screen.getByRole('button', { name: 'Live output' }));
+  expect(location.hash).toBe('#live');
+  expect(screen.getByRole('heading', { name: three.text })).toBeTruthy();
+  served = null;
+  await poll();
+  expect(screen.getByText(/Disconnected · showing last activity/)).toBeTruthy();
+});
+
+test('expanding a live session holds it until Auto is selected again', async () => {
+  const first = session(1, { state: 'running' });
+  const next = session(2, { state: 'running', at: at + 100 });
+  await start(snapshot([first]), '#live');
+  fireEvent.click(screen.getByRole('button', { name: 'Expand ↗' }));
+  served = snapshot([first, next]);
+  await poll();
+  expect(screen.getByRole('dialog')).toBeTruthy();
+  expect(screen.getByRole('heading', { name: first.text })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Collapse' }));
+  fireEvent.change(screen.getByRole('combobox', { name: 'Codex session' }), {
+    target: { value: '' },
+  });
+  expect(screen.getByRole('heading', { name: next.text })).toBeTruthy();
 });

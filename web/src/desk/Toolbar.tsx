@@ -2,10 +2,11 @@ import type { Ref } from 'react';
 import ui from '../ui/ui.module.css';
 import css from './Desk.module.css';
 
-export type View = 'queue' | 'briefing';
+export type View = 'queue' | 'live' | 'briefing';
 
 const VIEWS: Record<View, string> = {
   queue: 'Queue',
+  live: 'Live output',
   briefing: 'Since last check-in',
 };
 

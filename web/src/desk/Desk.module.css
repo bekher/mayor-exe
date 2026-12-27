@@ -55,7 +55,7 @@
 .layout {
   display: grid;
   flex: 1;
-  grid-template-columns: minmax(0, 38fr) minmax(0, 62fr);
+  grid-template-columns: minmax(0, 33fr) minmax(0, 67fr);
   gap: 7px;
   min-height: 0;
 }
@@ -70,7 +70,7 @@
 }
 
 .detail {
-  padding: 18px 22px;
+  padding: 14px 18px;
 }
 
 .detail:focus {
@@ -79,17 +79,23 @@
 
 /* Keeps lines readable on wide screens. */
 .measure {
-  max-width: 1000px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  height: 100%;
+  max-width: 1140px;
+  margin: auto;
 }
 
 .briefing {
   flex: 1;
-  padding: 18px 22px;
+  padding: 14px 18px;
 }
 
 /* Two classes, so the shared button style cannot win by load order. */
 .detail .back {
   display: none;
+  align-self: start;
   margin-bottom: 12px;
 }
 
@@ -102,11 +108,13 @@
 }
 
 .groupHeading[data-state='failed'] {
+  background: #ffebe6;
   color: #a2331d;
 }
 
 .groupHeading[data-state='decide'] {
-  color: #175b83;
+  background: #fff0bb;
+  color: #60420b;
 }
 
 .groupHeading[data-state='quiet'] {
@@ -149,6 +157,16 @@
 
 .row b {
   font-weight: 600;
+}
+
+.row .preview {
+  margin-top: 3px;
+  color: #344968;
+}
+
+.pin {
+  font-weight: bold;
+  color: #794400;
 }
 
 .row small.pull,

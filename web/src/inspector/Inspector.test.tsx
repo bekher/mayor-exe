@@ -13,6 +13,7 @@ const city: City = {
   status: '',
   hide: () => true,
   restore: () => true,
+  pin: () => true,
 };
 const session = (id: string, extra: Partial<SessionView> = {}): SessionView => ({
   id,

@@ -48,15 +48,18 @@ function record(
   s.mark = kind && { kind, at, reason };
 }
 function finish(s: Progress, at: number, text: unknown) {
-  if (typeof text === 'string' && /\?\s*$/.test(text))
+  if (typeof text === 'string' && /\?\s*$/.test(text)) {
+    // The question is at the end, beyond the normal preview limit.
+    const reply = text.trim();
+    const end = reply.replace(/\s+/g, ' ');
     record(
       s,
       at,
       'decide',
       'Final reply ends in a question. Check whether a response is needed.',
-      text,
+      end.length > 420 ? '…' + end.slice(-419) : end,
     );
-  else record(s, at, 'done', 'Provider reported the end of a turn.', text);
+  } else record(s, at, 'done', 'Provider reported the end of a turn.', text);
 }
 
 export function codex(s: Progress, row: LogRow) {
@@ -110,8 +113,10 @@ export function claude(s: Progress, row: LogRow) {
   const m: Message = row.message || {};
   const last = partsOf(m).at(-1);
   s.mark = undefined;
+  if (row.isSidechain || row.isMeta || row.isCompactSummary) return;
+  const visible = last?.type === 'text' ? last.text : undefined;
   if (row.type === 'ai-title') s.title = compact(row.aiTitle, 100);
-  if (row.type === 'user' && !row.isMeta && !row.isCompactSummary) {
+  if (row.type === 'user') {
     if (last?.type === 'tool_result') {
       record(
         s,
@@ -122,7 +127,7 @@ export function claude(s: Progress, row: LogRow) {
       // Agents usually recover from these on their own.
       s.mark = undefined;
     } else {
-      const text = compact(typeof m.content === 'string' ? m.content : last?.text, 100);
+      const text = compact(typeof m.content === 'string' ? m.content : visible, 100);
       if (!text || text.startsWith('<')) return;
       s.prompt = text;
       record(s, at, 'running', 'Received a message');
@@ -132,7 +137,7 @@ export function claude(s: Progress, row: LogRow) {
   if (row.isApiErrorMessage)
     return record(s, at, 'failed', 'Claude reported an API error');
   if (m.stop_reason === 'end_turn') {
-    finish(s, at, last?.text);
+    finish(s, at, visible);
     // The visible reply follows in its own record.
     if (last?.type === 'thinking') s.mark = undefined;
     return;
@@ -145,7 +150,7 @@ export function claude(s: Progress, row: LogRow) {
       ask ? 'decide' : 'running',
       ask ? 'Input or plan approval requested' : 'Tool call · ' + compact(last.name, 70),
     );
-  } else record(s, at, 'running', 'Assistant update', last?.text);
+  } else record(s, at, 'running', 'Assistant update', visible);
 }
 
 /** Unfinished background tasks by whether they still show activity, latest first. */

@@ -1,6 +1,7 @@
 import type { District, Snapshot } from '../../../shared/contracts.ts';
 import {
   ago,
+  setHidden,
   toViews,
   type Preferences,
   type SessionView,
@@ -118,8 +119,7 @@ export function watchSessions({ onData, onStatus }: FeedEvents) {
     /** Hides a session until a time, or restores it. Returns false when storage is blocked. */
     hide(t: SessionView, until: number | null) {
       const prefs: Preferences = readPreferences();
-      if (until === null) delete prefs[t.id];
-      else prefs[t.id] = { at: t.at, until };
+      setHidden(prefs, t, until);
       try {
         localStorage.setItem(PREFERENCES_KEY, JSON.stringify(prefs));
       } catch {
