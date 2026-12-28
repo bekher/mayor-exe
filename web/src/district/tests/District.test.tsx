@@ -1,19 +1,17 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-import {
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-  within,
-} from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import type { Snapshot } from '../../../../shared/contracts.ts';
-import { renderInWindow } from '../../ui/testWindow.tsx';
-import { District } from '../District.tsx';
+import {
+  follow,
+  installCity,
+  load,
+  polls,
+  press,
+  removeCity,
+  service,
+  session,
+  snapshot,
+} from '../../launch/testCity.tsx';
 import type { RendererEvents } from '../renderer/renderer.ts';
-import { session } from './fixtures.ts';
 
 const fake = vi.hoisted(() => {
   const calls = Object.fromEntries(
@@ -26,16 +24,17 @@ const fake = vi.hoisted(() => {
       'zoom',
       'pan',
       'reset',
+      'resize',
       'setActive',
       'dispose',
     ].map((name) => [name, vi.fn()]),
   );
-  // Set by the constructor before any test uses it.
-  return { calls, events: null as unknown as RendererEvents, broken: false };
+  return { calls, events: null as unknown as RendererEvents, broken: false, starts: 0 };
 });
 vi.mock('../renderer/renderer.ts', () => ({
   DistrictRenderer: class {
     constructor(_canvas: unknown, events: RendererEvents) {
+      fake.starts++;
       if (fake.broken) throw Error('No WebGL');
       fake.events = events;
       Object.assign(this, fake.calls);
@@ -53,308 +52,230 @@ vi.mock('../renderer/renderer.ts', () => ({
   },
 }));
 
-const sessions = [
-  session(0, { text: 'Idle one', state: 'waiting', background: undefined }),
-  session(1, { text: 'Broken build', state: 'failed', i: 1 }),
-  session(2, { text: 'Which colour?', state: 'decide', i: 1, background: undefined }),
-  session(3, { text: 'Shipped', state: 'done', i: 1 }),
-  session(5, { text: 'Compiling', state: 'running', i: 1 }),
-];
-let list = sessions;
-const snapshot = (): Snapshot => ({
-  version: 1,
-  scannedAt: 1000,
-  sessions: list,
-  warnings: [],
-  providers: [],
-  demo: true,
-  districts: [
-    { name: 'Harbor', monitored: true },
-    { name: 'Garden', monitored: true },
-    { name: 'Elsewhere', monitored: false },
-  ],
-});
-
 beforeEach(() => {
-  list = sessions;
+  installCity();
   fake.broken = false;
-  vi.spyOn(console, 'warn').mockImplementation(() => {});
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (path: string) =>
-      Response.json(
-        path.startsWith('/api/history')
-          ? {
-              entries: [
-                { role: 'assistant', at: 1000, html: '<p>Hello from the log</p>' },
-              ],
-              earlier: false,
-            }
-          : snapshot(),
-      ),
-    ),
-  );
+  fake.starts = 0;
 });
 afterEach(() => {
-  cleanup();
-  history.replaceState(null, '', '/district.html');
-  localStorage.clear();
-  vi.unstubAllGlobals();
-  vi.restoreAllMocks();
+  removeCity();
   Object.values(fake.calls).forEach((f) => f.mockReset());
 });
-async function open(address = '/district.html') {
-  history.replaceState(null, '', address);
-  desktop = renderInWindow(<District />);
-  return screen.findByRole('region', { name: /^Sessions in/ });
-}
-let desktop: ReturnType<typeof renderInWindow>;
+
 const key = (name: string, target: Element | Window = document.body) =>
   fireEvent.keyDown(target, { key: name });
-const picked = () => screen.queryByRole('article', { name: 'Selected session' });
-/** Wait for the lazily loaded renderer. */
+const canvas = () => screen.queryByRole('application');
+const picker = () =>
+  screen.getByRole<HTMLSelectElement>('combobox', { name: 'District' });
+const heading = () => document.querySelector('#panel h2')?.textContent;
 const ready = () => waitFor(() => expect(fake.calls.update).toHaveBeenCalled());
+const choose = (value: string) => fireEvent.change(picker(), { target: { value } });
 
-test('opens the busiest monitored district and lists finished sessions without a building', async () => {
-  const roster = await open();
+test('the 2D harbor, district picker, camera and roster share one map and one feed', async () => {
+  await load();
+  expect(screen.queryByRole('link', { name: /3D/ })).toBeNull();
+  expect(picker().value).toBe('');
+  expect(canvas()).toBeNull();
+  choose('2');
+  expect(heading()).toBe('Project 2');
+  expect(screen.getByRole('button', { name: /no building/ })).toBeTruthy();
+  expect(fake.starts).toBe(0);
+  await press('Turn left');
   await ready();
+  expect(canvas()?.getAttribute('aria-label')).toBe('3D view of Project 2, 0 buildings');
+  expect(fake.calls.rotate).toHaveBeenCalledExactlyOnceWith(-1);
+  expect(location.pathname).toBe('/');
+  expect(document.querySelector('section[data-minimized]')).toBeNull();
+  choose('1');
+  expect(heading()).toBe('Project 1');
   expect(
-    screen.getByRole<HTMLSelectElement>('combobox', { name: 'District' }).value,
-  ).toBe('1');
-  expect(screen.queryByRole('option', { name: /Elsewhere/ })).toBeNull();
-  expect(within(roster).getByRole('button', { name: /Shipped/ }).textContent).toContain(
-    'no building',
-  );
-  expect(within(roster).queryByText('Idle one')).toBeNull();
-  expect(fake.calls.update.mock.lastCall![0].buildings).toHaveLength(3);
-  expect(location.search).toBe('?district=Garden');
+    fake.calls.update.mock.lastCall![0].buildings.map((b: { id: string }) => b.id),
+  ).toEqual(['Codex-2']);
+  expect(polls()).toBe(1);
+  expect(fake.starts).toBe(1);
+  choose('');
+  expect(canvas()).toBeNull();
+  expect(heading()).toBeUndefined();
+  expect(fake.calls.setActive).toHaveBeenLastCalledWith(false);
+  expect(location.search).toBe('');
 });
 
-test('a deep link selects its session and district, and the hash follows the selection', async () => {
-  await open('/district.html#' + encodeURIComponent(sessions[0].id));
+test('turning from the overview focuses the busiest monitored district and announces the settled compass', async () => {
+  await load();
+  key('Q');
   await ready();
-  expect(within(picked()!).getByRole('heading', { name: 'Idle one' })).toBeTruthy();
-  expect(location.search).toBe('?district=Harbor');
-  expect(fake.calls.select).toHaveBeenLastCalledWith(sessions[0].id);
+  expect(picker().value).toBe('0');
+  expect(fake.calls.rotate).toHaveBeenCalledExactlyOnceWith(-1);
+  const direction = screen.getByRole<HTMLSelectElement>('combobox', {
+    name: 'Direction at the top',
+  });
+  fireEvent.change(direction, { target: { value: '3' } });
+  expect(fake.calls.face).toHaveBeenCalledWith(3);
+  fake.events.onView(3, false);
+  expect(direction.value).toBe('3');
+  expect(screen.queryByText('East at the top')).toBeNull();
+  fake.events.onView(3, true);
+  expect(screen.getByText('East at the top')).toBeTruthy();
+  key(']');
+  expect(fake.calls.rotate).toHaveBeenLastCalledWith(1);
+  key('0');
+  expect(canvas()).toBeNull();
+  expect(direction.value).toBe('0');
+  expect(picker().value).toBe('');
+});
+
+test('rotating a selected office preserves the actual reply form, read position and session link', async () => {
+  await load('/#Codex-2');
+  const draft = screen.getByRole<HTMLTextAreaElement>('textbox');
+  const log = screen.getByRole('region', { name: 'Recent messages' });
+  log.scrollTop = 56;
+  fireEvent.input(draft, { target: { value: 'Unsent' } });
+  await press('Turn right');
+  await ready();
+  expect(fake.calls.select).toHaveBeenLastCalledWith('Codex-2');
+  expect(fake.calls.rotate).toHaveBeenCalledExactlyOnceWith(1);
+  expect(location.hash).toBe('#Codex-2');
+  expect(location.pathname).toBe('/');
+  expect(key('ArrowLeft', canvas()!)).toBe(false);
+  expect(fake.calls.pan).toHaveBeenCalledWith(70, 0);
+  await press('Zoom in');
+  expect(fake.calls.zoom).toHaveBeenCalledExactlyOnceWith(1.3);
+  key('f');
+  expect(fake.calls.focus).toHaveBeenCalledOnce();
+  for (const name of ['q', 'E', '0', '-', 'f', 'ArrowLeft', 'n', 'Escape'])
+    key(name, draft);
+  expect(fake.calls.rotate).toHaveBeenCalledOnce();
+  expect(fake.calls.zoom).toHaveBeenCalledOnce();
+  expect(fake.calls.focus).toHaveBeenCalledOnce();
+  await press('2D');
+  expect(canvas()).toBeNull();
+  expect(screen.getByRole('textbox')).toBe(draft);
+  expect(draft.value).toBe('Unsent');
+  expect(log.scrollTop).toBe(56);
+  expect(
+    screen.getByRole('button', { name: /^Codex · Agent 2/ }).classList.contains('picked'),
+  ).toBe(true);
+  expect(location.search + location.hash).toBe('#Codex-2');
+  expect(service.commands).toEqual([]);
+});
+
+test('canvas picking, Next and Escape move through sessions, district and harbor', async () => {
+  await load('/?view=3d&district=Project+0');
+  await ready();
+  act(() => fake.events.onSelect('Codex-3'));
+  expect(heading()).toBe('Agent 3');
+  expect(location.hash).toBe('#Codex-3');
+  act(() => fake.events.onSelect(null));
+  expect(heading()).toBe('Project 0');
+  await press(/Agent 1/);
+  expect(fake.calls.select).toHaveBeenLastCalledWith('Codex-1');
   key('n');
-  expect(within(picked()!).getByRole('heading', { name: 'Broken build' })).toBeTruthy();
-  expect(location.hash).toBe('#' + encodeURIComponent(sessions[1].id));
-  key('n');
-  expect(within(picked()!).getByRole('heading', { name: 'Which colour?' })).toBeTruthy();
-  key('Escape');
-  expect(picked()).toBeNull();
+  expect(heading()).toBe('Agent 2');
+  expect(picker().value).toBe('1');
+  expect(fake.calls.select).toHaveBeenLastCalledWith('Codex-2');
+  await press('Dismiss locally');
+  expect(heading()).toBe('Project 1');
+  expect(fake.calls.select).toHaveBeenLastCalledWith(null);
   expect(location.hash).toBe('');
-  expect(fake.calls.select).toHaveBeenLastCalledWith(null);
+  choose('0');
+  act(() => fake.events.onSelect('Codex-3'));
+  key('Escape');
+  expect(canvas()).toBeTruthy();
+  expect(heading()).toBe('Project 0');
+  key('Escape');
+  expect(canvas()).toBeNull();
+  expect(location.search).toBe('');
 });
 
-test('selecting in the scene opens the inspector, and leaving the roster closes it', async () => {
-  await open();
+test('an old bookmark opens inline, and the desk suspends the camera and its shortcuts', async () => {
+  await load('/district.html?stats&district=Project+1#Codex-3');
   await ready();
-  fireEvent.click(screen.getByRole('button', { name: /Compiling/ }));
-  expect(await screen.findByText('Hello from the log')).toBeTruthy();
-  list = sessions.filter((t) => t.text !== 'Compiling');
-  fireEvent(document, new Event('visibilitychange'));
-  await waitFor(() => expect(picked()).toBeNull());
-  expect(fake.calls.select).toHaveBeenLastCalledWith(null);
-  expect(fake.calls.reset).not.toHaveBeenCalled();
+  expect(location.pathname).toBe('/');
+  expect(new URLSearchParams(location.search).get('district')).toBe('Project 0');
+  expect(heading()).toBe('Agent 3');
+  expect(screen.getByRole('button', { name: 'Measure' })).toBeTruthy();
+  await follow('Work desk');
+  await screen.findByRole('searchbox');
+  expect(fake.calls.setActive).toHaveBeenLastCalledWith(false);
+  key('q');
+  expect(fake.calls.rotate).not.toHaveBeenCalled();
+  await press('Minimize Work desk');
+  expect(fake.calls.setActive).toHaveBeenLastCalledWith(true);
+  expect(fake.starts).toBe(1);
+  expect(heading()).toBe('Agent 3');
+  expect(location.hash).toBe('#Codex-3');
+  expect(location.search).toContain('stats');
+  expect(document.querySelectorAll('[data-restore]')).toHaveLength(1);
 });
 
-test('the demo is marked, also over the expanded conversation, and offers only simulated replies', async () => {
-  await open();
-  const marker = 'DEMO · fictional data';
-  expect(within(screen.getByRole('banner')).getByText(marker)).toBeTruthy();
-  // One Claude and one Codex session.
-  for (const name of [/Broken build/, /Which colour/]) {
-    fireEvent.click(
-      within(screen.getByRole('region', { name: /^Sessions in/ })).getByRole('button', {
-        name,
-      }),
-    );
-    await screen.findByText('Hello from the log');
-    expect(within(picked()!).getByRole('button', { name: 'Simulate' })).toBeTruthy();
-    expect(document.querySelector('[href^="codex:"],[href*="github.com"]')).toBeNull();
-    expect(document.body.textContent).not.toMatch(
-      /resume|Queued|Remote Control|Open in Codex/,
-    );
-  }
-  fireEvent.click(screen.getByRole('button', { name: 'Expand ↗' }));
-  expect(within(screen.getByRole('dialog')).getByText(marker)).toBeTruthy();
+test('a failed WebGL start leaves 2D selection, simulated replies and demo restrictions intact', async () => {
+  fake.broken = true;
+  service.answer = snapshot({ demo: true });
+  await load('/district.html?district=Project+1');
+  expect((await screen.findByRole('alert')).textContent).toContain('2D');
+  expect(canvas()).toBeNull();
+  expect(heading()).toBe('Project 1');
+  await press(/Possible input.*Agent 2/);
+  expect(
+    within(screen.getByRole('complementary')).getByRole('button', { name: 'Simulate' }),
+  ).toBeTruthy();
+  expect(screen.getByText('DEMO · fictional data')).toBeTruthy();
+  expect(document.querySelector('[href^="codex:"],[href*="github.com"]')).toBeNull();
+  expect(document.body.textContent).not.toMatch(
+    /resume command|Queued|Remote Control|Open in Codex/,
+  );
+  expect(location.search).not.toContain('view=3d');
+});
+
+test('permanent context loss disposes the renderer and leaves the same inspector open', async () => {
+  await load('/?view=3d#Codex-2');
+  await ready();
+  const draft = screen.getByRole('textbox');
+  act(() => fake.events.onError('The graphics context was lost.'));
+  expect(screen.getByRole('alert').textContent).toContain('graphics context was lost');
+  expect(fake.calls.dispose).toHaveBeenCalledOnce();
+  expect(screen.getByRole('textbox')).toBe(draft);
+  expect(canvas()).toBeNull();
+  expect(screen.getByRole('button', { name: '2D' }).getAttribute('aria-pressed')).toBe(
+    'true',
+  );
 });
 
 test('an unreadable source is not an all-clear', async () => {
-  list = [sessions[0]];
-  const warnings: string[] = [];
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async () => Response.json({ ...snapshot(), warnings })),
-  );
-  await open();
-  expect(screen.getByRole('button', { name: 'All clear' })).toBeTruthy();
-  warnings.push('Codex unavailable');
-  fireEvent(document, new Event('visibilitychange'));
-  expect(await screen.findByRole('button', { name: 'Next · unknown' })).toBeTruthy();
-});
-
-test('shortcuts drive the camera but stay out of the reply box', async () => {
-  await open();
-  await ready();
-  key('q');
-  key(']');
-  expect(fake.calls.rotate.mock.calls).toEqual([[-1], [1]]);
-  key('0');
-  expect(fake.calls.reset).toHaveBeenCalledTimes(1);
-  const canvas = screen.getByRole('application');
-  expect(canvas.getAttribute('aria-label')).toContain('Garden, 3 buildings');
-  // fireEvent returns false when the default action was prevented.
-  expect(key('ArrowLeft', canvas)).toBe(false);
-  expect(fake.calls.pan).toHaveBeenCalledWith(70, 0);
-  fireEvent.click(screen.getByRole('button', { name: /Compiling/ }));
-  const reply = screen.getByRole('textbox', { name: /^Reply to/ });
-  for (const name of ['e', '0', '-', 'ArrowLeft', 'n', 'Escape'])
-    expect(key(name, reply)).toBe(true);
-  expect(picked()).not.toBeNull();
-  expect(fake.calls.rotate).toHaveBeenCalledTimes(2);
-  expect(fake.calls.zoom).not.toHaveBeenCalled();
-  expect(fake.calls.pan).toHaveBeenCalledTimes(1);
-});
-
-test('view buttons follow the renderer and the settled view is announced', async () => {
-  await open();
-  await ready();
-  fireEvent.click(screen.getByRole('button', { name: 'East at the top' }));
-  expect(fake.calls.face).toHaveBeenCalledWith(3);
-  fake.events.onView(3, false);
-  await waitFor(() =>
-    expect(
-      screen
-        .getByRole('button', { name: 'East at the top' })
-        .getAttribute('aria-pressed'),
-    ).toBe('true'),
-  );
-  expect(screen.queryByText(/view 2 of 4/)).toBeNull();
-  fake.events.onView(3, true);
-  expect(await screen.findByText('East at the top, view 2 of 4')).toBeTruthy();
-});
-
-test('the stats panel and the compass are above every label', () => {
-  // The test runner leaves style sheets out.
-  const sheet = readFileSync(join(import.meta.dirname, '../District.module.css'), 'utf8');
-  const { container } = render(
-    <>
-      <style>{sheet}</style>
-      <div className="labels">
-        <span style={{ zIndex: 5 }} />
-      </div>
-      <div className="compass" />
-      <div className="stats" />
-    </>,
-  );
-  const layer = (name: string) => getComputedStyle(container.querySelector('.' + name)!);
-  // A z-index of its own keeps the order of the labels inside their container.
-  expect([layer('labels').position, layer('labels').zIndex]).toEqual(['absolute', '0']);
-  for (const panel of ['compass', 'stats'])
-    expect([layer(panel).position, layer(panel).zIndex]).toEqual(['absolute', '1']);
-});
-
-test('without WebGL the roster, conversation and replies still work', async () => {
-  fake.broken = true;
-  await open();
-  const alert = await screen.findByRole('alert');
+  service.answer = snapshot({ sessions: [session(1)], warnings: ['Codex unavailable'] });
+  await load();
   expect(
-    within(alert).getByRole('link', { name: 'Open the City map' }).getAttribute('href'),
-  ).toBe('/');
-  expect(
-    within(alert).getByRole('link', { name: 'Open the work desk' }).getAttribute('href'),
-  ).toBe('/desk.html');
-  expect(screen.queryByRole('application')).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: /Shipped/ }));
-  expect(await screen.findByText('Hello from the log')).toBeTruthy();
-  expect(screen.getByRole('textbox', { name: /^Reply to/ })).toBeTruthy();
-  key('e');
-  key('Escape');
-  expect(picked()).toBeNull();
+    screen.getByRole<HTMLButtonElement>('button', { name: 'Next · unknown' }).disabled,
+  ).toBe(true);
 });
 
-test('the window and its inspector have a title bar with controls', async () => {
-  await open('/district.html#' + encodeURIComponent(sessions[0].id));
-  const bar = within(screen.getByRole('banner'));
-  expect(bar.getByRole('heading', { level: 1 }).textContent).toBe('3D district');
-  expect(bar.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
-    '/',
-    '/desk.html',
-  ]);
-  fireEvent.click(bar.getByRole('button', { name: 'Minimize 3D district' }));
-  expect(desktop.minimize).toHaveBeenCalledOnce();
-  fireEvent.click(bar.getByRole('button', { name: 'Close 3D district' }));
-  expect(desktop.close).toHaveBeenCalledOnce();
-
-  // Closing the inspector leads back to the row of its session.
-  const close = within(picked()!).getByRole('button', {
-    name: 'Close session inspector',
-  });
-  close.focus();
-  fireEvent.click(close);
-  expect(picked()).toBeNull();
-  expect(document.activeElement?.textContent).toContain('Idle one');
-});
-
-test('a minimized district pauses drawing, polling and keys, and returns as it was', async () => {
-  await open(
-    '/district.html?stats&district=Harbor#' + encodeURIComponent(sessions[1].id),
-  );
+test('an expired bookmark keeps its district and reports the missing session', async () => {
+  await load('/district.html?district=Project+1#Codex-expired');
   await ready();
-  const address = location.search + location.hash;
-  expect(address).toContain('stats');
-  await desktop.leave();
-  expect(fake.calls.setActive).toHaveBeenLastCalledWith(false);
-
-  vi.mocked(fetch).mockClear();
-  fireEvent(document, new Event('visibilitychange'));
-  key('q');
-  key('Escape');
-  location.hash = '#' + encodeURIComponent(sessions[0].id);
-  await new Promise((done) => setTimeout(done, 20));
-  expect(fetch).not.toHaveBeenCalled();
-  expect(fake.calls.rotate).not.toHaveBeenCalled();
-  expect(location.pathname + location.search).toBe('/');
-
-  fake.calls.focus.mockClear();
-  await desktop.restore('/district.html');
-  expect(fetch).toHaveBeenCalled();
-  expect(fake.calls.setActive).toHaveBeenLastCalledWith(true);
-  expect(within(picked()!).getByRole('heading', { name: 'Broken build' })).toBeTruthy();
-  expect(new URLSearchParams(location.search).get('district')).toBe('Garden');
-  expect(location.search).toContain('stats');
-  expect(location.hash).toBe('#' + encodeURIComponent(sessions[1].id));
-  expect(fake.calls.focus).not.toHaveBeenCalled();
-});
-
-test('a link followed while minimized picks its session or district', async () => {
-  await open('/district.html#' + encodeURIComponent(sessions[1].id));
-  await desktop.leave();
-  await desktop.restore('/district.html#' + encodeURIComponent(sessions[0].id));
-  expect(within(picked()!).getByRole('heading', { name: 'Idle one' })).toBeTruthy();
-  expect(location.search).toBe('?district=Harbor');
-
-  await desktop.leave();
-  await desktop.restore('/district.html?district=Garden');
-  expect(picked()).toBeNull();
-  expect(
-    screen.getByRole<HTMLSelectElement>('combobox', { name: 'District' }).value,
-  ).toBe('1');
-  expect(location.search + location.hash).toBe('?district=Garden');
-
-  await desktop.leave();
-  await desktop.restore('/district.html#Codex-gone');
-  expect(await screen.findByText(/linked session is no longer available/)).toBeTruthy();
-});
-
-test('a context lost for good falls back and disposes the renderer', async () => {
-  await open();
-  await ready();
-  fake.events.onError('The graphics context was lost.');
-  expect((await screen.findByRole('alert')).textContent).toContain(
-    'The graphics context was lost.',
+  expect(picker().value).toBe('1');
+  expect(screen.getByText('The linked session is no longer available.').hidden).toBe(
+    false,
   );
-  expect(fake.calls.dispose).toHaveBeenCalledTimes(1);
+  expect(location.pathname + location.hash).toBe('/');
+  await press(/Possible input.*Agent 2/);
+  expect(screen.getByText('The linked session is no longer available.').hidden).toBe(
+    true,
+  );
+});
+
+test('pinching and twisting on a 2D island turns the district without a spurious tap', async () => {
+  await load();
+  choose('1');
+  const site = document.querySelector('[data-site="1"]')!;
+  const a = { pointerId: 1, clientX: 200, clientY: 300, pointerType: 'touch' };
+  const b = { ...a, pointerId: 2, clientX: 400 };
+  fireEvent.pointerDown(site, a);
+  fireEvent.pointerDown(site, b);
+  fireEvent.pointerMove(site, { ...b, clientY: 440 });
+  fireEvent.pointerUp(site, b);
+  fireEvent.pointerUp(site, a);
+  await ready();
+  expect(picker().value).toBe('1');
+  expect(fake.calls.rotate).toHaveBeenCalledExactlyOnceWith(1);
+  expect(heading()).toBe('Project 1');
 });

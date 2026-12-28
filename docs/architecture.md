@@ -2,8 +2,8 @@
 
 ```
 provider logs ──> sessions/observer.ts ──┐
-gh (opt-in) ────> pulls.ts ──────────────┼──> app.ts ──> /api ──> desktop (web/): City Map, and the
-.city journal <─> journal.ts ────────────┘                        Work Desk and 3D district as windows
+gh (opt-in) ────> pulls.ts ──────────────┼──> app.ts ──> /api ──> desktop (web/)  City Map with 3D rotation
+.city journal <─> journal.ts ────────────┘                        Work Desk window
 ```
 
 The public demo has no left-hand side. A fictional city in the page takes the place of `/api`:
@@ -21,7 +21,7 @@ server/              HTTP service, settings, journal, pull requests
 shared/              contracts and rules used by the server and the browser
   logs/              from log records to status, conversation and PR matches
   demo/              the fictional sessions and pull requests
-web/*.html           one address per view; all three start the same desktop
+web/*.html           City Map, Work Desk and legacy district entry
 web/src/desktop/     windows, taskbar entries, addresses
 web/src/launch/      boot screen, welcome, guided tour
 web/src/voice/       local dictation controls, transcription and audio worklet
@@ -56,11 +56,11 @@ Browser tests sit next to the code in `web/src`.
 | `server/demo` | Fictional provider logs and PRs, fed through the real observer. |
 | `web/src/desktop` | Decides from the path which window is in front, and keeps minimized ones mounted. |
 | `web/src/city` | City Map. React renders the frame once. Plain TypeScript owns the camera, markers, inspector and traffic. |
-| `web/src/live` | API client, and the polling hook of the two windows. |
+| `web/src/live` | API client and the polling hook for the Work Desk. |
 | `web/src/demo` | Answers the same calls in the public demo, from a story and the visitor's browser storage. |
 | `web/src/launch` | When to greet, boot screen, welcome with counts from the current snapshot, tour. |
-| `web/src/inspector` | Reader, session details and reply composer, shared by the Desk and the 3D district. |
-| `web/src/district` | 3D window. React owns panels. `renderer/renderer.ts` owns camera, animation, picking and visibility. |
+| `web/src/inspector` | Work Desk reader, session details and reply composer. |
+| `web/src/district` | Shared district layout and the map’s on-demand 3D renderer. |
 
 Node runs the server's TypeScript directly by stripping the types, so imports name `.ts` files and only erasable syntax is allowed. The browser code is bundled by Vite. `npm run typecheck` checks both sides against the contracts.
 
@@ -73,15 +73,15 @@ Node runs the server's TypeScript directly by stripping the types, so imports na
 | `npm run demo` | fictional logs through the real observer | local service, `dist/` | none |
 | `npm run build:pages` | fictional city in the browser | any static host, `dist-pages/` | boot, welcome |
 
-**Launch.** The service adds `data-launch="<start time>"` to the `<html>` tag of the pages it sends. That is its only difference from `npm start`. An attribute needs no inline script, no extra request and no exception in the policy. `web/src/launch/mode.ts` decides once per page load whether to greet: only on the map's own address without a session, and once per tab for each start.
+**Launch.** The service adds `data-launch="<start time>"` to the `<html>` tag of the pages it sends. That is its only difference from `npm start`. An attribute needs no inline script, no extra request and no exception in the policy. `web/src/launch/mode.ts` decides once per page load whether to greet: only on the map’s own address without a session or district, and once per tab for each start.
 
 **Public demo.** `vite.pages.config.ts` extends the normal build and replaces two modules: `live/api.ts` with `demo/api.ts`, which has the same types, and `live/edition.ts` with `demo/edition.ts`. Everything above that line is the same code. `PUBLIC_DEMO` is a constant in each build, so the bundler drops copy and links that only make sense locally. The build stops if a module from `server/` or a replaced module is bundled, looks for no `.env` file, and writes a content security policy into each page that blocks fetch and WebSocket connections.
 
-The fictional city is a pure function of the time its story began, the time now and the replies typed so far. It has no timers, so the map, the windows and a reload all see the same city. A second tab does too, apart from the replies, which stay in their tab. It produces provider log records and reads them with the code in `shared/logs/`, which the local observer uses too. Replies go through the same Markdown rendering, with embedded HTML disabled.
+The fictional city is a pure function of the time its story began, the time now and the replies typed so far. It has no timers, so the map, the desk and a reload all see the same city. A second tab does too, apart from the replies, which stay in their tab. It produces provider log records and reads them with the code in `shared/logs/`, which the local observer uses too. Replies go through the same Markdown rendering, with embedded HTML disabled.
 
 ## Windows
 
-The City Map is the desktop itself. The Desk and the 3D district cover it as maximized windows, one in front at a time. The path names the window in front (`/`, `/desk.html`, `/district.html`), and the view in front owns the rest of the address. The desktop turns links between views into history entries, so Back and Forward work, and any address also opens directly.
+The City Map is the desktop itself. The Work Desk (`/desk.html`) opens over the map (`/`). The view in front owns the rest of the address. Previous `/district.html` bookmarks resolve to `/?view=3d` with their district and session on the map. The desktop turns links between views into history entries, so Back and Forward work, and any address also opens directly.
 
 A minimized window stays mounted, inert and out of sight, which keeps its selection, search, drafts and scroll position without storing them anywhere. While it is minimized or, for the map, covered, a view must not poll, animate, react to page-wide keys or write the address. `useWindow()` in `web/src/desktop/window.ts` tells it. Closing unmounts it. When a view comes back, a session, `#briefing` or the Desk's `#queue` in the address wins. Without one, the view writes its present state back. Addresses hold session IDs and district names, never search text or conversation content.
 
@@ -105,13 +105,15 @@ A check-in covers everything up to the scan it was made from. Log records can ar
 
 ## 3D evaluation
 
+The map owns one session feed, selection, inspector and set of reply drafts. Both cameras use the scene descriptions from `district/scene/scene.ts`. The harbor projects their lots into the pixel art. Turning a district loads Three.js on demand, pauses harbor traffic and routes pointer and keyboard controls to the district renderer. The canvas extends behind the inspector, while the space left for labels determines the camera center and zoom.
+
 The renderer takes a plain scene description and returns selection events. Lots have fixed world coordinates, and while the page is open a session keeps its address as others come and go. A reload assigns lots again by session ID. If graphics are unavailable, the roster and inspector keep working.
 
 Badges adapt to the width of a lot on screen, so to density and zoom alike. Below 40 pixels, routine badges (working or idle) become dots in the colour of their state, and below 16 they are left out. The selected and hovered session, sessions that need you and those with background tasks always keep a full badge, on top of the others. `renderer/badges.ts` returns one list for drawing and picking, so a badge is hit exactly where it is visible, and the building below it can always be picked. Routine labels are limited to one per 30,000 square pixels. The hovered label moves clear of the selected one.
 
 Before replacing the 2D renderer or adding free rotation, compare both at 10, 50 and 200 agents on a laptop and a phone:
 
-1. `npm run demo -- --active=10` (then 50, 200) and open `/district.html?stats&district=Railway`. Railway then holds exactly that many working buildings.
+1. `npm run demo -- --active=10` (then 50, 200) and open `/?view=3d&stats&district=Railway`. Railway then holds exactly that many working buildings.
 2. Press Measure. Record average and p95 frame interval while rotating (capped by the display's refresh rate), script time (excludes the GPU), draw calls and visible labels. Record memory with the browser's tools.
 3. Try to select ten named agents from each view. Record misses.
 4. Repeat with reduced motion, keyboard only, touch, and WebGL disabled.

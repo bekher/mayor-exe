@@ -1,39 +1,19 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, expect, test, vi } from 'vitest';
-import { District } from '../District.tsx';
-import { session } from './fixtures.ts';
+import { screen } from '@testing-library/react';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { installCity, load, press, removeCity } from '../../launch/testCity.tsx';
 
 vi.mock('../renderer/renderer.ts', () => {
   throw Error('The chunk did not load');
 });
-afterEach(() => {
-  cleanup();
-  vi.unstubAllGlobals();
-  vi.restoreAllMocks();
-});
+beforeEach(installCity);
+afterEach(removeCity);
 
-test('the page works when three.js cannot be loaded', async () => {
-  vi.spyOn(console, 'warn').mockImplementation(() => {});
-  vi.stubGlobal('fetch', async (path: string) =>
-    Response.json(
-      path.startsWith('/api/history')
-        ? { entries: [], earlier: false }
-        : {
-            version: 1,
-            scannedAt: 1,
-            sessions: [session(1)],
-            warnings: [],
-            providers: [],
-            demo: true,
-            districts: [{ name: 'Harbor', monitored: true }],
-          },
-    ),
-  );
-  render(<District />);
-  expect((await screen.findByRole('alert')).textContent).toContain('3D view unavailable');
-  fireEvent.click(await screen.findByRole('button', { name: /Task 1/ }));
-  expect(screen.getByRole('article', { name: 'Selected session' })).toBeTruthy();
-  expect(
-    screen.getByRole<HTMLButtonElement>('button', { name: 'Turn left' }).disabled,
-  ).toBe(true);
+test('a missing 3D bundle leaves the map and session controls usable', async () => {
+  await load();
+  await press('3D');
+  expect((await screen.findByRole('alert')).textContent).toContain('3D is unavailable');
+  await press(/^Codex · Agent 1/);
+  expect(screen.getByRole('textbox', { name: /Reply to/ })).toBeTruthy();
+  await press('Overview');
+  expect(screen.getByRole('button', { name: /^Project 1/ })).toBeTruthy();
 });

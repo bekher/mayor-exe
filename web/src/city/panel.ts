@@ -8,6 +8,7 @@ import {
   working,
   type SessionView,
 } from '../../../shared/sessions.ts';
+import { hasBuilding as isOpen } from '../district/scene/scene.ts';
 import { PUBLIC_DEMO } from '../live/edition.ts';
 import { createComposers } from './composer.ts';
 import { button, el } from './dom.ts';
@@ -28,7 +29,7 @@ export interface PanelEvents {
 }
 
 /** Sessions with an office: neither finished nor hidden. */
-export const isOpen = (t: SessionView) => !t.hidden && t.state !== 'done';
+export { isOpen };
 
 const HOUR = 3600000;
 
@@ -42,7 +43,12 @@ export function createPanel(
   let infoFor: string | null = null;
 
   function row(t: SessionView) {
-    const meta = [GROUPS[group(t)], t.provider, ago(t.at, Date.now())].join(' · ');
+    const meta = [
+      GROUPS[group(t)],
+      t.provider,
+      ago(t.at, Date.now()),
+      ...(!isOpen(t) ? ['no building'] : []),
+    ].join(' · ');
     const node = button('', () => onOpen({ kind: 'session', i: t.i, id: t.id }), 'row');
     node.append(el('small', '', meta), t.text);
     if (working(t)) {

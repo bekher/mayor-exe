@@ -140,7 +140,7 @@ test('the live city opens a linked session, replies and closes its help without 
   assert.equal(document.querySelector('[href*=concepts]'), null);
   assert.deepEqual(
     [...document.querySelectorAll('header nav a')].map((a) => a.getAttribute('href')),
-    ['/desk.html', '/desk.html#briefing', '/district.html'],
+    ['/desk.html', '/desk.html#briefing'],
   );
   assert.deepEqual(errors, []);
 });

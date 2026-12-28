@@ -1,3 +1,4 @@
+import type { SceneDescription } from '../district/scene/scene.ts';
 // Where the districts of the current city stand on the map.
 import type { Point } from './art/canvas.ts';
 import { cityPlan, type CityPlan } from './layout.ts';
@@ -34,9 +35,8 @@ export interface Harbor {
   roadExtent(i: number, dx: number, dy: number): number;
 }
 
-/** @param counts Open offices in each of the eight districts. */
-export function createHarbor(counts: number[], tall: boolean): Harbor {
-  const city = cityPlan(counts, tall);
+export function createHarbor(scenes: SceneDescription[], tall: boolean): Harbor {
+  const city = cityPlan(scenes, tall);
   return {
     city,
     tall,

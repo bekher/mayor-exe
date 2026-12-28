@@ -1,3 +1,4 @@
+import { describe as describeScene } from '../scene/scene.ts';
 // Shared by the tests of this folder. Not imported by the page.
 import type { SessionState } from '../../../../shared/contracts.ts';
 import type { SessionView } from '../../../../shared/sessions.ts';
@@ -28,3 +29,10 @@ export function session(k: number, change: Partial<SessionView> = {}): SessionVi
 }
 export const crew = (count: number) =>
   Array.from({ length: count }, (_, k) => session(k));
+
+export const districtScene = (count: number, i = 0) =>
+  describeScene(
+    i,
+    crew(count).map((t) => ({ ...t, i })),
+    new Map(),
+  ).scene;

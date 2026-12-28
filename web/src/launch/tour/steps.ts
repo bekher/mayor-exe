@@ -3,7 +3,7 @@
 import { SIMULATED } from '../../city/composer.ts';
 import { PUBLIC_DEMO } from '../../live/edition.ts';
 import { readPreferences } from '../../live/useCity.ts';
-import { DESK, DISTRICT, find, type View } from './page.ts';
+import { DESK, find, type View } from './page.ts';
 
 export interface Found {
   /** The controls to highlight. */
@@ -92,20 +92,22 @@ function findSnooze(): Found {
 }
 
 function findTurn(): Found {
-  if (find(DISTRICT + ' [role="alert"]'))
+  if (find('#camera-error:not([hidden])'))
     return {
-      note: 'This browser cannot draw the 3D view. The list and the conversations still work.',
+      note: 'This browser cannot draw the 3D view. The map and conversations still work in 2D.',
     };
-  return { target: [find(DISTRICT + ' [role="group"][aria-label="View"]')] };
+  return { target: [find('#map-tools')] };
 }
 
 function findBar(): Found {
-  const minimize = find('section[data-minimized="false"] [data-window-controls] button');
+  const minimize =
+    find('section[data-minimized="false"] [data-window-controls] button') ??
+    find('#panel:not([hidden],[data-minimized]) #panel-minimize');
   if (minimize) return { target: [minimize] };
   return {
     target: [find('[aria-label="City help"]')],
-    note: find('[data-restore]')
-      ? 'Your windows wait in the bar at the bottom. Help is up here.'
+    note: find('[data-restore], #panel-restore:not([hidden])')
+      ? 'Minimized items wait in the bar at the bottom. Help is up here.'
       : 'Help is up here.',
   };
 }
@@ -120,7 +122,13 @@ export const STEPS: Step[] = [
     find: () =>
       empty()
         ? { note: nobody() }
-        : { target: [find('#tags .working-office') ?? find('#tags .actor')] },
+        : {
+            target: [
+              find('#district-view:not([hidden]) canvas') ??
+                find('#tags .working-office') ??
+                find('#tags .actor'),
+            ],
+          },
   },
   {
     id: 'next',
@@ -214,13 +222,12 @@ export const STEPS: Step[] = [
   {
     id: 'district',
     title: 'Walk around a district',
-    view: 'district',
+    view: 'map',
     text: () =>
-      'The same offices in 3D, one district at a time. The session list has everyone, including buildings that are out of sight.',
+      'Pick a district or turn right from the overview to explore the busiest one. Use 2D to keep your place or Overview to see the whole harbor.',
     task: () => 'Turn the view with the round arrows, or press Q or E.',
     find: findTurn,
-    watch: () =>
-      pressed(DISTRICT + ' [aria-label="View"]')?.getAttribute('aria-label') ?? null,
+    watch: () => text('#bearing'),
     done: (now, before) => now !== before,
   },
   {
@@ -228,10 +235,13 @@ export const STEPS: Step[] = [
     title: 'Put it away',
     view: null,
     text: () =>
-      'Minimize leaves a window in the bar at the bottom, just as it was. The ? at the top of the map has help and this tour.',
-    task: () => 'Minimize this window.',
+      'Minimize keeps the inspector or Work desk in the bottom bar, just as it was. The ? at the top of the map has help and this tour.',
+    task: () => 'Minimize the inspector or Work desk.',
     find: findBar,
-    watch: () => (find('section[data-minimized="false"]') ? 'window' : 'map'),
+    watch: () =>
+      find('section[data-minimized="false"], #panel:not([hidden],[data-minimized])')
+        ? 'window'
+        : 'map',
     done: (now, before) => now === 'map' && before === 'window',
   },
 ];

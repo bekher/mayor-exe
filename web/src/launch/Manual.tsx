@@ -36,9 +36,11 @@ export function Manual() {
         overview.
       </p>
       <p>
-        The desk and the 3D district open as windows over the map. A minimized window or
-        inspector waits in the bar at the bottom and returns as you left it.
+        Pick a district or office, then turn in 3D with the curved arrows, Q and E or a
+        two-finger twist. From the overview, a turn focuses the busiest district. Press F
+        to recenter, choose 2D to keep your selection or press Escape to step back.
       </p>
+      <p>Minimize the desk or inspector to keep it in the bottom bar and return later.</p>
       {PUBLIC_DEMO && (
         <p>
           {/* Files that only the public build has. */}

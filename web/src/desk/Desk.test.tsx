@@ -450,7 +450,6 @@ test('the title bar names the window, links the other pages and controls the win
   expect(bar.getByRole('heading', { level: 1 }).textContent).toBe('Work desk');
   expect(bar.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
     '/',
-    '/district.html',
     '/desk.html#briefing',
   ]);
   fireEvent.click(bar.getByRole('button', { name: 'Minimize Work desk' }));

@@ -1,3 +1,4 @@
+import type { SceneDescription } from '../district/scene/scene.ts';
 // District names and office buildings. They are buttons over the drawn map.
 import {
   activityLabel,
@@ -14,7 +15,6 @@ import { button, el } from './dom.ts';
 import type { CityData } from './feed.ts';
 import type { Harbor } from './harbor.ts';
 import type { Lot } from './layout.ts';
-import { isOpen } from './panel.ts';
 
 interface Marker {
   element: HTMLElement;
@@ -36,6 +36,7 @@ interface MarkerEvents {
 interface Scene {
   harbor: Harbor;
   data: CityData;
+  scenes: SceneDescription[];
   /** Show only this district. */
   district: number | null;
   selected: string | null;
@@ -94,14 +95,12 @@ export function createMarkers(
 
   return {
     draw(scene: Scene) {
-      const open = scene.data.sessions.filter(isOpen);
+      const sessions = new Map(scene.data.sessions.map((t) => [t.id, t]));
       markers = scene.harbor.sites.flatMap((_, i) => {
         if (scene.district !== null && scene.district !== i) return [];
-        const local = open.filter((t) => t.i === i);
+        const local = scene.scenes[i].buildings.map((b) => sessions.get(b.id)!);
         const { lots } = scene.harbor.city.plans[i];
-        const offices = local
-          .toSorted((a, b) => a.id.localeCompare(b.id))
-          .map((t, j) => office(t, lots[j], scene));
+        const offices = local.map((t, j) => office(t, lots[j], scene));
         return [place(i, local, scene), ...offices];
       });
       layer.replaceChildren(...markers.map((m) => m.element));

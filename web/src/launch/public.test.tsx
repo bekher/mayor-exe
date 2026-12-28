@@ -120,6 +120,7 @@ test('the welcome shows the numbers of the map, from the same poll', async () =>
 
 test('the map reports its numbers only when they have changed', async () => {
   vi.useFakeTimers();
+  history.replaceState(null, '', '/');
   const onCounts = vi.fn();
   render(<CityMap active taskbar={null} onCounts={onCounts} />);
   await settle();
@@ -255,13 +256,12 @@ test('every view links to the real thing', async () => {
   await press('Leave me to it');
   expect(document.activeElement).toBe(map()!.parentElement);
   expect(getLinks().map((link) => !!link.closest('.city header'))).toEqual([true]);
-  // The navigation of the map keeps its three links.
-  expect(document.querySelectorAll('header nav a')).toHaveLength(3);
+  expect(document.querySelectorAll('header nav a')).toHaveLength(2);
+  await press('3D');
+  await screen.findByRole('alert');
+  expect(getLinks()).toHaveLength(1);
   await follow('Work desk');
   await screen.findByRole('searchbox');
-  expect(getLinks()).toHaveLength(1);
-  await follow('3D district', 1);
-  await screen.findByRole('alert');
   expect(getLinks()).toHaveLength(1);
 });
 

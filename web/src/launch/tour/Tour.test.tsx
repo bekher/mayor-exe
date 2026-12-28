@@ -27,6 +27,8 @@ vi.mock('../../district/renderer/renderer.ts', () => ({
     update() {}
     select() {}
     focus() {}
+    resize() {}
+    reset() {}
     setActive() {}
     dispose() {}
   },
@@ -77,7 +79,7 @@ test(
     expect(seen.map(([, view]) => view)).toEqual([
       ...Array(4).fill('Map'),
       ...Array(3).fill('Work desk'),
-      ...Array(2).fill('3D district'),
+      ...Array(2).fill('Map'),
     ]);
     expect(seen[6][2]).toBe('#briefing');
 
@@ -139,9 +141,9 @@ test(
     await isDone();
 
     await next();
-    await press('Minimize 3D district');
+    await press('Minimize inspector');
     await isDone();
-    await says('Your windows wait in the bar');
+    await says('Minimized items wait in the bar');
     await press('Finish');
     expect(card()).toBeNull();
     expect(service.commands).toEqual([]);
@@ -160,14 +162,14 @@ test('whoever opens the next view by hand takes the tour along', async () => {
   await next();
   await follow('Briefing', 1);
   await step(7);
-  await follow('3D district', 1);
+  await follow('City map');
   await step(8);
 });
 
 test('in another view the card offers the way back', async () => {
   await start();
   await next(2);
-  await follow('3D district');
+  await follow('Work desk');
   await says('This part is on the City Map.');
   await step(3);
   await press('Take me there');
@@ -213,6 +215,7 @@ test('without WebGL the 3D step points to what still works', async () => {
   three.broken = true;
   await start();
   await next(7);
+  await press('Turn right');
   await says('This browser cannot draw the 3D view.');
 });
 

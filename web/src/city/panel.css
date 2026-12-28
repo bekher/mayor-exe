@@ -2,11 +2,11 @@
 .city {
   aside {
     position: fixed;
-    top: 88px;
+    top: calc(var(--header) + 14px);
     right: 18px;
     z-index: 4;
     width: min(365px, 38vw);
-    max-height: calc(100dvh - 175px - var(--tasks));
+    max-height: calc(100dvh - var(--header) - var(--footer) - 32px);
     padding: 4px 12px 12px;
     overflow: auto;
     background: var(--face);
@@ -119,8 +119,8 @@
   aside:has(.inspector-body):not([hidden]) {
     display: flex;
     flex-direction: column;
-    height: calc(100dvh - 150px - var(--tasks));
-    max-height: calc(100dvh - 150px - var(--tasks));
+    height: calc(100dvh - var(--header) - var(--footer) - 32px);
+    max-height: calc(100dvh - var(--header) - var(--footer) - 32px);
     padding-bottom: 6px;
     overflow: visible;
   }
@@ -444,8 +444,9 @@
     }
 
     aside:has(.inspector-body):not([hidden]) {
-      height: 62dvh;
-      max-height: 62dvh;
+      height: clamp(200px, calc(100dvh - var(--header) - var(--footer) - 140px), 62dvh);
+      max-height: none;
+      overflow: auto;
     }
   }
 }

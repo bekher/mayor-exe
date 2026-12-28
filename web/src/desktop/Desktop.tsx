@@ -16,12 +16,9 @@ import { APPS, appAt, HOME, type AppId } from './routes.ts';
 import { Window } from './Window.tsx';
 import css from './Desktop.module.css';
 
-/** Loaded when first opened. The Desk and three.js are not needed for the map. */
+/** Loaded when first opened. The Desk is not needed for the map. */
 const VIEWS: Record<AppId, LazyExoticComponent<ComponentType>> = {
   desk: lazy(async () => ({ default: (await import('../desk/Desk.tsx')).Desk })),
-  district: lazy(async () => ({
-    default: (await import('../district/District.tsx')).District,
-  })),
 };
 
 interface Shell {
