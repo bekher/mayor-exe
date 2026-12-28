@@ -3,7 +3,7 @@ import { APPS, HOME, type AppId } from '../../desktop/routes.ts';
 import { overlap, type Box } from './place.ts';
 
 /** What can be in front. The briefing is a view of the Desk with an address of its own. */
-export type View = 'map' | 'desk' | 'briefing' | 'district';
+export type View = 'map' | 'desk' | 'briefing';
 
 export const PLACES: Record<View, { app: AppId | null; address: string; name: string }> =
   {
@@ -14,15 +14,9 @@ export const PLACES: Record<View, { app: AppId | null; address: string; name: st
       address: APPS.desk.path + '#briefing',
       name: 'in the briefing',
     },
-    district: {
-      app: 'district',
-      address: APPS.district.path,
-      name: 'in the 3D district',
-    },
   };
 
 export const DESK = `section[aria-label="${APPS.desk.title}"]`;
-export const DISTRICT = `section[aria-label="${APPS.district.title}"]`;
 
 export function viewInFront(front: AppId | null): View {
   if (front !== 'desk') return front ?? 'map';

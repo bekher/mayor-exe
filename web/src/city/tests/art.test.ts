@@ -1,3 +1,4 @@
+import { districtScene } from '../../district/tests/fixtures.ts';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { SessionView } from '../../../../shared/sessions.ts';
 import { terrain } from '../art/terrain.ts';
@@ -48,7 +49,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const counts = [5, 0, 0, 0, 1, 0, 0, 0];
+const scenes = [5, 0, 0, 0, 1, 0, 0, 0].map(districtScene);
 const jam = {
   id: 'Codex-1',
   i: 0,
@@ -58,19 +59,19 @@ const jam = {
 } as SessionView;
 
 function open(onPlayback = vi.fn()) {
-  const harbor = createHarbor(counts, false);
+  const harbor = createHarbor(scenes, false);
   const scene = document.createElementNS('http://www.w3.org/2000/svg', 'g');
   scene.innerHTML = terrain(harbor);
   return { harbor, scene, onPlayback, traffic: createTraffic(onPlayback) };
 }
 
 test('the same city and session always look the same, without inline styles', () => {
-  const map = terrain(createHarbor(counts, false));
-  expect(terrain(createHarbor(counts, false))).toBe(map);
-  expect(terrain(createHarbor(counts, true))).not.toBe(map);
+  const map = terrain(createHarbor(scenes, false));
+  expect(terrain(createHarbor(scenes, false))).toBe(map);
+  expect(terrain(createHarbor(scenes, true))).not.toBe(map);
   expect(map.match(/data-site=/g)).toHaveLength(8);
 
-  const [lot] = districtPlan(1, 0).lots;
+  const [lot] = districtPlan(districtScene(1)).lots;
   const office = (provider: 'Codex' | 'Claude', thread: string) =>
     tower({ provider, thread, state: 'running' }, lot);
   expect(office('Codex', 'x-00000a')).toBe(office('Codex', 'x-00000a'));

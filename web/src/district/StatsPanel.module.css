@@ -1,0 +1,27 @@
+.stats {
+  position: absolute;
+  top: 10px;
+  z-index: 1;
+
+  left: 10px;
+  max-width: calc(100% - 80px);
+  padding: 8px 10px;
+  background: #101620e6;
+  color: #e8edf6;
+  font: 12px/1.5 var(--mono);
+}
+
+.stats dl {
+  margin: 0 0 6px;
+}
+
+.stats dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.stats dd {
+  margin: 0;
+  text-align: right;
+}

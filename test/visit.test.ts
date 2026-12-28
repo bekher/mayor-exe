@@ -158,15 +158,23 @@ test('a visit boots, welcomes with real counts, answers a reply and never uses t
 for (const [address, title, ready] of [
   ['/desk.html', 'Work desk', () => 'article'],
   ['/desk.html#briefing', 'Work desk', () => '[data-tour="check-in"]:not([disabled])'],
-  ['/district.html', '3D district', () => 'section select:not([disabled])'],
+  ['/district.html?district=Railway', 'City map', () => '#panel h2'],
 ] as const)
   test(address + ' opens directly from a file, without a boot screen', async (t) => {
     const page = await visit(t, address, '/mayor-exe/');
     await page.until(() => page.$(ready()));
     checkPaths(page, '/mayor-exe/');
+    if (address.startsWith('/district.html')) {
+      assert.equal(page.window.location.pathname, '/mayor-exe/');
+      assert.equal(page.$('#panel h2').textContent, 'Railway');
+      assert.equal(page.$('section[data-minimized]'), null);
+      // Even when WebGL is missing, the same inspector and map remain usable.
+      await page.until(() => page.$('#camera-error:not([hidden])'));
+      assert.equal(page.$('#harbor').hidden, false);
+    }
     assert.equal(page.document.title, title + ' · mayor.exe');
     assert.equal(page.$(boot), null);
-    assert.equal(page.button('Show me around'), undefined);
+    assert.equal(page.button('Leave me to it'), undefined);
     assert.ok(page.$('a[href="https://github.com/bekher/mayor-exe"]'));
     assert.match(page.document.body.textContent, /DEMO · fictional data/);
     assert.deepEqual(page.requests, []);

@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
-import { useWindow } from '../desktop/window.ts';
 import ui from '../ui/ui.module.css';
-import css from './District.module.css';
+import css from './StatsPanel.module.css';
 import type { DistrictRenderer } from './renderer/renderer.ts';
 import type { Stats, Timing } from './renderer/stats.ts';
 
@@ -19,13 +18,11 @@ const ms = (t: Timing | null) =>
 export function StatsPanel({ renderer }: { renderer: DistrictRenderer }) {
   const [stats, setStats] = useState<Stats>(() => renderer.stats());
   const [run, setRun] = useState<'idle' | 'busy' | 'done'>('idle');
-  const { active } = useWindow();
 
   useEffect(() => {
-    if (!active) return;
     const timer = setInterval(() => setStats(renderer.stats()), 500);
     return () => clearInterval(timer);
-  }, [renderer, active]);
+  }, [renderer]);
 
   async function measure() {
     setRun('busy');

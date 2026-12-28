@@ -1,0 +1,208 @@
+.city {
+  #harbor,
+  #district-view {
+    position: absolute;
+    inset: 0;
+  }
+  #district-view {
+    top: var(--header);
+    bottom: var(--footer);
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      cursor: grab;
+    }
+    canvas:focus-visible {
+      outline-offset: -4px;
+    }
+  }
+  .spoken {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  #camera-error,
+  #camera-status:not(.spoken) {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    z-index: 2;
+    top: calc(var(--header) + 6px);
+    left: 6px;
+    max-width: min(360px, calc(100vw - var(--covered-right) - 12px));
+    padding: 7px 10px;
+    background: #fffad3;
+    color: #142039;
+    box-shadow: 1px 1px 0 black;
+    font-size: 13px;
+  }
+
+  /* A sunken compass between the turn buttons shows where north lies. */
+  #map-tools,
+  .projection,
+  .rotation,
+  .compass {
+    display: flex;
+    align-items: center;
+  }
+  #map-tools {
+    gap: 6px;
+    min-width: 0;
+    padding-inline: 6px;
+    button {
+      display: grid;
+      place-items: center;
+      height: 30px;
+      min-width: 34px;
+      padding: 0 5px;
+      font-weight: bold;
+    }
+    button:active,
+    button[aria-pressed='true'] {
+      background: #eee;
+      box-shadow: var(--down);
+      color: navy;
+    }
+    button[aria-pressed='true'] {
+      background: #d6e5ff;
+    }
+    button:disabled {
+      cursor: default;
+      color: #666;
+    }
+    select {
+      cursor: pointer;
+      font-size: 13px;
+    }
+  }
+  #district-picker {
+    width: 156px;
+    min-width: 0;
+    height: 30px;
+    padding: 2px 6px;
+    border: 0;
+    border-radius: 0;
+    box-shadow: var(--down);
+    background-color: white;
+    text-overflow: ellipsis;
+  }
+  .compass {
+    position: relative;
+    height: 30px;
+    width: 54px;
+    gap: 5px;
+    padding: 0 7px;
+    color: navy;
+    background: white;
+    box-shadow: var(--down);
+    &::after {
+      content: '';
+      position: absolute;
+      right: 5px;
+      border: 4px solid transparent;
+      border-top-color: black;
+      top: 14px;
+    }
+    svg {
+      transform: rotate(var(--north, 0deg));
+    }
+    &:focus-within {
+      outline: 3px solid navy;
+    }
+    select {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      opacity: 0;
+      z-index: 1;
+    }
+  }
+
+  @media (max-width: 1100px) {
+    nav {
+      flex-wrap: wrap;
+    }
+    #map-tools {
+      order: 1;
+      width: 100%;
+      justify-content: center;
+      margin-top: 3px;
+    }
+  }
+  @media (max-width: 650px) {
+    #map-tools {
+      gap: 4px;
+      padding-inline: 1px;
+    }
+    #map-tools button {
+      min-width: 32px;
+    }
+  }
+  @media (max-width: 360px) {
+    #district-picker {
+      font-size: 12px;
+      padding-inline: 3px;
+    }
+    .compass {
+      width: 42px;
+      padding-inline: 5px;
+    }
+    .compass svg {
+      display: none;
+    }
+  }
+  @media (pointer: coarse) {
+    #map-tools button,
+    .compass,
+    #district-picker {
+      height: 38px;
+    }
+    .compass::after {
+      top: 17px;
+    }
+  }
+
+  #labels {
+    position: absolute;
+    inset: 0 var(--covered-right) var(--covered-bottom) 0;
+    z-index: 0;
+    overflow: hidden;
+    pointer-events: none;
+  }
+
+  #labels > span {
+    position: absolute;
+    top: 0;
+    left: 0;
+    max-width: 170px;
+    padding: 1px 5px;
+    overflow: hidden;
+    background: #fffdeb;
+    color: #142039;
+    box-shadow: 0 0 0 1px #142039;
+    font: 12px/16px var(--ui);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    visibility: hidden;
+  }
+
+  /* Ranks change colours only. A label is measured once, before it has a rank. */
+  #labels > span:is([data-rank='0'], [data-rank='1']) {
+    background: navy;
+    color: white;
+    box-shadow: 0 0 0 1px white;
+  }
+
+  #labels > span[data-rank='2'] {
+    background: #ffe27a;
+  }
+
+  #labels > span[data-rank='3'] {
+    background: #c6f7cc;
+  }
+}

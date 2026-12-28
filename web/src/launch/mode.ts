@@ -1,4 +1,4 @@
-import { appAt } from '../desktop/routes.ts';
+import { appAt, LEGACY_DISTRICT } from '../desktop/routes.ts';
 import { PUBLIC_DEMO } from '../live/edition.ts';
 
 /** Holds the launch that this tab has already dealt with. */
@@ -25,7 +25,14 @@ export function shouldGreet(): boolean {
   } catch {
     /* Without storage every page load at the map greets. */
   }
-  return appAt(location.pathname) === null && !location.hash;
+  const query = new URLSearchParams(location.search);
+  return (
+    appAt(location.pathname) === null &&
+    location.pathname !== LEGACY_DISTRICT &&
+    !location.hash &&
+    !query.has('district') &&
+    query.get('view') !== '3d'
+  );
 }
 
 function lastGreeted() {

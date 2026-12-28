@@ -12,7 +12,7 @@ export default defineConfig({
   build: {
     outDir: path('./dist'),
     emptyOutDir: true,
-    // Three.js is only fetched when the optional 3D district opens.
+    // Three.js is only fetched when the map turns a district in 3D.
     chunkSizeWarningLimit: 900,
     rollupOptions: {
       input: {

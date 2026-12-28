@@ -51,13 +51,17 @@ export class DistrictRenderer {
   private listeners = new AbortController();
   private still = matchMedia('(prefers-reduced-motion:reduce)');
 
+  // The label area is the unobscured part of the canvas, measured from the top left.
+  private labels?: HTMLElement;
+  private surface: Size = { width: 0, height: 0 };
   private size: Size = { width: 0, height: 0 };
   private view: View = { x: 0, z: 0, zoom: 1, yaw: 0 };
   private goal = this.view;
   /** The move under way. It starts with the first frame that shows it. */
   private move: { from: View; start: number | null; turning: boolean } | null = null;
-  /** The camera follows the overview until something else is chosen. */
-  private fitted = true;
+  /** Fit automatic framing to the space left by the inspector. Preserve manual adjustments. */
+  private framing: 'district' | 'office' | 'manual' = 'district';
+  private cancelPan: () => void;
   private scene: SceneDescription | null = null;
   private selected: string | null = null;
   private hover: string | null = null;
@@ -86,9 +90,10 @@ export class DistrictRenderer {
     this.gl.setClearColor('#1368a5');
     this.textures = paintTextures();
     this.stage = new Stage(this.textures);
+    this.labels = labels;
     this.overlay = new Overlay(labels);
     const { signal } = this.listeners;
-    watchGestures(
+    this.cancelPan = watchGestures(
       canvas,
       {
         pan: (dx, dy) => this.pan(dx, dy),
@@ -129,6 +134,7 @@ export class DistrictRenderer {
     this.still.addEventListener('change', () => this.invalidate(), { signal });
     this.observer = new ResizeObserver(() => this.resize());
     this.observer.observe(canvas);
+    if (labels) this.observer.observe(labels);
     this.resize();
   }
 
@@ -140,10 +146,10 @@ export class DistrictRenderer {
     this.scene = next;
     if (!this.stage.update(next)) return;
     if (moved) {
-      this.fitted = true;
+      this.framing = 'district';
       this.hover = null;
       this.jump(overview(this.size, next.extent, this.goal.yaw));
-    } else if (grown && this.fitted)
+    } else if (grown && this.framing === 'district')
       this.travel(overview(this.size, next.extent, this.goal.yaw));
     this.dress();
   }
@@ -155,11 +161,14 @@ export class DistrictRenderer {
     this.focus();
   }
   /** Move to the selected building again. */
-  focus() {
+  focus(refit = false) {
     const at = this.selected !== null && this.stage.standing.get(this.selected)?.building;
-    if (!at) return;
-    this.fitted = false;
-    this.travel(closeUp(this.goal, this.size, at.x, at.z));
+    if (!at || !this.scene) return;
+    this.framing = 'office';
+    const from = refit
+      ? overview(this.size, this.scene.extent, this.goal.yaw)
+      : this.goal;
+    this.travel(closeUp(from, this.size, at.x, at.z));
   }
   /** Quarter turns. Repeated calls add up. */
   rotate(step: number) {
@@ -174,23 +183,32 @@ export class DistrictRenderer {
     this.rotate(shortestTurn(this.goal.yaw, stop));
   }
   zoom(factor: number, x = this.size.width / 2, y = this.size.height / 2) {
-    this.fitted = false;
+    this.framing = 'manual';
     this.nudge((v) => zoomAt(v, this.size, factor, x, y));
   }
   pan(dx: number, dy: number) {
-    this.fitted = false;
+    this.framing = 'manual';
     this.nudge((v) => pan(v, dx, dy));
   }
-  /** The whole district from the current side. */
-  reset() {
-    this.fitted = true;
-    if (this.scene) this.travel(overview(this.size, this.scene.extent, this.goal.yaw));
+  /** Fit the district. Entering from the harbor also resets the bearing and selection. */
+  reset(northUp = false) {
+    this.framing = 'district';
+    if (!this.scene) return;
+    if (northUp) {
+      this.selected = null;
+      this.hover = null;
+      this.dress();
+      this.jump(overview(this.size, this.scene.extent, 0));
+    } else this.travel(overview(this.size, this.scene.extent, this.goal.yaw));
   }
   /** Drawing pauses while the view is out of sight. Its state stays and can still change. */
   setActive(active: boolean) {
     if (active === this.active) return;
     this.active = active;
-    if (!active) return this.stop();
+    if (!active) {
+      this.cancelPan();
+      return this.stop();
+    }
     this.resize();
     this.invalidate();
   }
@@ -199,21 +217,34 @@ export class DistrictRenderer {
     if (!this.active) return;
     const width = this.canvas.clientWidth,
       height = this.canvas.clientHeight;
+    const size = {
+      width: this.labels?.clientWidth || width,
+      height: this.labels?.clientHeight || height,
+    };
     const ratio = Math.min(2, devicePixelRatio || 1);
     if (
       !width ||
       !height ||
-      (width === this.size.width &&
-        height === this.size.height &&
+      (width === this.surface.width &&
+        height === this.surface.height &&
+        size.width === this.size.width &&
+        size.height === this.size.height &&
         ratio === this.gl.getPixelRatio())
     )
       return;
-    this.size = { width, height };
+    this.surface = { width, height };
+    this.size = size;
     this.gl.setPixelRatio(ratio);
     this.gl.setSize(width, height, false);
     this.drawnView = '';
-    if (this.fitted && this.scene)
-      this.jump(overview(this.size, this.scene.extent, this.goal.yaw));
+    if (this.scene && this.framing !== 'manual') {
+      const fit = overview(size, this.scene.extent, this.goal.yaw);
+      const at =
+        this.framing === 'office' &&
+        this.selected &&
+        this.stage.standing.get(this.selected)?.building;
+      this.jump(at ? closeUp(fit, size, at.x, at.z) : fit);
+    }
     // Resizing clears the canvas, so draw before the browser paints.
     this.stop();
     this.frame(performance.now());
@@ -271,7 +302,7 @@ export class DistrictRenderer {
       contains(badgeRect(b, this.view, this.size), x, y),
     );
     if (badge) return badge.id;
-    const { width, height } = this.size;
+    const { width, height } = this.surface;
     const id = this.stage.volumes.pick(
       this.camera,
       (x / width) * 2 - 1,
@@ -361,7 +392,7 @@ export class DistrictRenderer {
   };
   private draw() {
     const { view, size, stage } = this;
-    aim(this.camera, view, size);
+    aim(this.camera, view, size, this.surface);
     const fadeKey = this.selected + ' ' + view.yaw;
     if (fadeKey !== this.fadedFor) {
       stage.fade(

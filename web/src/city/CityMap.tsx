@@ -1,6 +1,10 @@
 import { APPS } from '../desktop/routes.ts';
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import type { DistrictRenderer } from '../district/renderer/renderer.ts';
+import { StatsPanel } from '../district/StatsPanel.tsx';
+import { MapTools } from './MapTools.tsx';
 import './city.css';
+import './perspective.css';
 import './panel.css';
 import { GetLink } from '../launch/GetLink.tsx';
 import { Manual } from '../launch/Manual.tsx';
@@ -26,11 +30,12 @@ function toggleFullscreen() {
 
 /**
  * The frame of the City Map. The engine fills the elements with an ID and changes their
- * text, so apart from `taskbar` everything React renders here must stay constant.
+ * text, so the frame stays mounted as the camera and taskbar change.
  */
 export function CityMap({ active, taskbar, onTour, onReplay, onCounts }: Props) {
   const root = useRef<HTMLDivElement>(null);
   const help = useRef<HTMLDialogElement>(null);
+  const [stats, setStats] = useState<DistrictRenderer | null>(null);
   const engine = useRef<CityEngine>(null);
   const closeHelp = () => help.current?.close();
   /** The dialog hands the focus back first, so what comes next can take it. */
@@ -40,7 +45,7 @@ export function CityMap({ active, taskbar, onTour, onReplay, onCounts }: Props) 
   };
 
   useEffect(() => {
-    const city = startCity(root.current!, onCounts);
+    const city = startCity(root.current!, setStats, onCounts);
     engine.current = city;
     return () => city.dispose();
   }, []);
@@ -49,10 +54,28 @@ export function CityMap({ active, taskbar, onTour, onReplay, onCounts }: Props) 
   return (
     <div ref={root} className="city" data-active={active}>
       <main id="map" tabIndex={-1} aria-label="Interactive city">
-        <svg width="100%" height="100%">
-          <g id="scene" />
-        </svg>
-        <div id="tags" />
+        <div id="harbor">
+          <svg width="100%" height="100%">
+            <g id="scene" />
+          </svg>
+          <div id="tags" />
+        </div>
+        <div id="district-view" hidden>
+          <canvas tabIndex={0} role="application" aria-describedby="district-help" />
+          <div id="labels" aria-hidden="true" />
+          <p id="district-help" className="spoken">
+            Use Q and E to turn, arrows to pan, plus and minus to zoom, F to recenter and
+            0 to see the whole city. The inspector lists every session in this district.
+          </p>
+          {stats && active && <StatsPanel renderer={stats} />}
+        </div>
+        <div id="camera-status" role="status" className="spoken" />
+        <div id="camera-error" role="alert" hidden>
+          <span />
+          <button type="button" className="control" aria-label="Dismiss camera message">
+            ×
+          </button>
+        </div>
       </main>
 
       <header>
@@ -90,7 +113,8 @@ export function CityMap({ active, taskbar, onTour, onReplay, onCounts }: Props) 
           <a href={APPS.desk.path + '#briefing'} title="Since last check-in">
             Briefing
           </a>
-          <a href={APPS.district.path}>3D district</a>
+          <div className="space" />
+          <MapTools />
           <div className="space" />
           <div id="lenses" role="group" aria-label="Highlight agents" />
         </nav>
@@ -119,6 +143,9 @@ export function CityMap({ active, taskbar, onTour, onReplay, onCounts }: Props) 
             ×
           </button>
         </div>
+        <small id="missing-session" role="status" hidden>
+          The linked session is no longer available.
+        </small>
         <div id="panel-content" />
       </aside>
 

@@ -1,5 +1,8 @@
 // Connects the map, its panel and the local service. React only renders the frame around it.
 import { needsYou, working, type SessionView } from '../../../shared/sessions.ts';
+import { appAt } from '../desktop/routes.ts';
+import { watchGestures } from '../district/renderer/gestures.ts';
+import { surveyor } from '../district/scene/scene.ts';
 import { typing } from '../ui/typing.ts';
 import { readLink, writeLink } from './address.ts';
 import { terrain } from './art/terrain.ts';
@@ -9,6 +12,7 @@ import { NO_DATA, watchSessions, type CityData } from './feed.ts';
 import { createHarbor, type Harbor } from './harbor.ts';
 import { createMarkers } from './markers.ts';
 import { createPanel, isOpen, type Subject } from './panel.ts';
+import { createPerspective, type OnStats } from './perspective.ts';
 import { createReader } from './reader.ts';
 import { createTraffic } from './traffic.ts';
 
@@ -41,17 +45,28 @@ const LENSES: Lens[] = [
   { name: 'Check', matches: (t) => t.state === 'quiet' },
 ];
 
-/** Height of the bars above and below the map. */
-const TOP = 72;
-const BARS = 140;
+const PANS: Record<string, [number, number]> = {
+  ArrowLeft: [70, 0],
+  ArrowRight: [-70, 0],
+  ArrowUp: [0, 70],
+  ArrowDown: [0, -70],
+};
 
 const narrow = () => innerWidth <= 650;
 
 /** @param root The element that contains the chrome of `CityMap`. */
-export function startCity(root: HTMLElement, onCounts?: OnCounts): CityEngine {
+export function startCity(
+  root: HTMLElement,
+  onStats: OnStats,
+  onCounts?: OnCounts,
+): CityEngine {
   const map = part(root, '#map', HTMLElement);
+  const flat = part(root, '#harbor', HTMLElement);
+  const header = part(root, 'header', HTMLElement);
+  const footer = part(root, 'footer', HTMLElement);
   const scene = part(root, '#scene', SVGElement);
   const inspector = part(root, '#panel', HTMLElement);
+  const missing = part(root, '#missing-session', HTMLElement);
   const content = part(root, '#panel-content', HTMLElement);
   const restore = part(root, '#panel-restore', HTMLButtonElement);
   const clock = part(root, '#clock', HTMLElement);
@@ -61,6 +76,11 @@ export function startCity(root: HTMLElement, onCounts?: OnCounts): CityEngine {
 
   let active = false;
   let data: CityData = NO_DATA;
+  const survey = surveyor();
+  const describe = () => data.districts.map((_, i) => survey(i, data.sessions));
+  let scenes = describe();
+  let depth = false;
+  let stats = false;
   let harbor: Harbor | null = null;
   let layout = '';
   /** Null shows the whole city without a panel. */
@@ -69,9 +89,9 @@ export function startCity(root: HTMLElement, onCounts?: OnCounts): CityEngine {
   /** The open session was already hidden when it was opened, so that is no reason to leave. */
   let openedHidden = false;
   let lens: Lens | null = null;
-  /** A session from the address that is not open yet, or that does not exist. */
-  let link: string | null = null;
-  let resolved = false;
+  /** Preserve an unresolved plain session hash until a selection replaces it. */
+  let unresolved = false;
+  let partial = false;
   let drawnFor = '';
   let reported = '';
 
@@ -94,6 +114,8 @@ export function startCity(root: HTMLElement, onCounts?: OnCounts): CityEngine {
       clock.textContent = text;
       clock.title = title;
       clock.toggleAttribute('data-problem', problem);
+      partial = problem;
+      updateNext();
       if (problem && !data.ready) report(null);
     },
   });
@@ -109,21 +131,112 @@ export function startCity(root: HTMLElement, onCounts?: OnCounts): CityEngine {
   /** Errors first, then questions, then quiet sessions, which is how they are sorted. */
   const queue = () => data.sessions.filter(needsYou);
 
+  function updateNext() {
+    const count = queue().length;
+    next.textContent = count
+      ? 'Next · ' + count + ' need you'
+      : partial || !data.ready
+        ? 'Next · unknown'
+        : 'All clear';
+    next.disabled = !count;
+    return count;
+  }
+
   // Camera
 
+  const perspective = createPerspective(root, signal, {
+    stats: onStats,
+    refresh: syncCamera,
+    project(value) {
+      if (depth === value) return;
+      depth = value;
+      if (depth && district() === null) return open({ kind: 'district', i: busiest() });
+      syncCamera();
+    },
+    choose(i) {
+      if (i === null) overview();
+      else open({ kind: 'district', i });
+    },
+    pick(id) {
+      const i = district();
+      if (i === null) return;
+      if (id === null) {
+        if (selected() || minimized) open({ kind: 'district', i });
+        else recenter();
+        return;
+      }
+      const t = openSessions().find((t) => t.id === id && t.i === i);
+      if (t) {
+        if (id === selected()) recenter();
+        openSession(t);
+      }
+    },
+  });
+
+  function busiest() {
+    const watched = scenes.filter((s) => data.districts[s.district].monitored);
+    return (watched.length ? watched : scenes).reduce((a, b) =>
+      b.buildings.length > a.buildings.length ? b : a,
+    ).district;
+  }
+
+  function syncCamera() {
+    const i = district();
+    if (i === null) depth = false;
+    measure();
+    perspective.update({
+      data,
+      scenes,
+      district: i,
+      selected: selected(),
+      enabled: depth,
+      active,
+      stats,
+    });
+    const in3D = !!perspective.current;
+    if (in3D) {
+      cancelPan();
+      camera.settle();
+    }
+    traffic.setActive(active && !in3D);
+    motion.hidden = in3D;
+    if (active && data.ready && !unresolved && appAt(location.pathname) === null)
+      writeLink({
+        id: selected(),
+        district: i === null ? null : data.districts[i].name,
+        depth,
+        stats,
+      });
+  }
+
+  function recenter() {
+    const renderer = perspective.current;
+    if (!renderer) return focusMap();
+    if (openSessions().some((t) => t.id === selected())) renderer.focus(true);
+    else renderer.reset();
+  }
+
   /** The part of the map that the panel leaves free. */
-  function bounds() {
+  function measure() {
+    const top = header.offsetHeight,
+      bottom = footer.offsetHeight;
+    root.style.setProperty('--header', top + 'px');
+    root.style.setProperty('--footer', bottom + 'px');
     const covered = subject !== null && !minimized;
-    const width = innerWidth - (covered && !narrow() ? inspector.offsetWidth + 28 : 0);
-    const height =
-      innerHeight - (covered && narrow() ? inspector.offsetHeight + 14 : 0) - BARS;
-    return { x: width / 2, y: TOP + height / 2, width, height };
+    const right = covered && !narrow() ? inspector.offsetWidth + 28 : 0;
+    const below = covered && narrow() ? inspector.offsetHeight + 14 : 0;
+    root.style.setProperty('--covered-right', right + 'px');
+    root.style.setProperty('--covered-bottom', below + 'px');
+    const width = innerWidth - right;
+    const height = Math.max(1, innerHeight - top - bottom - below);
+    return { x: width / 2, y: top + height / 2, width, height };
   }
 
   /** Fits the city, the district or the selected office. */
   function focusMap(animate = true) {
     if (!harbor) return;
-    const { x, y, width, height } = bounds();
+    if (perspective.current) animate = false;
+    const { x, y, width, height } = measure();
     const { city, sites } = harbor;
     const { scale } = sites[0];
     const i = district();
@@ -154,21 +267,24 @@ export function startCity(root: HTMLElement, onCounts?: OnCounts): CityEngine {
     );
   }
 
-  function zoom(factor: number, at: { x: number; y: number } = bounds()) {
-    camera.zoom(factor, at.x, at.y);
+  function zoom(factor: number) {
+    if (perspective.current) return perspective.current.zoom(factor);
+    const { x, y } = measure();
+    camera.zoom(factor, x, y);
   }
 
   // Drawing
 
-  /** Lays the districts out again when their number of offices or the window's shape changes. */
+  /** Redraw the terrain only when the occupied lots or the layout change. */
   function arrange() {
     const tall = innerWidth / innerHeight < 0.85;
-    const sessions = openSessions();
-    const counts = data.districts.map((_, i) => sessions.filter((t) => t.i === i).length);
-    const key = [tall, ...counts].join(',');
+    const key = JSON.stringify([
+      tall,
+      ...scenes.map((s) => s.buildings.map((b) => b.lot)),
+    ]);
     if (harbor && key === layout) return false;
     layout = key;
-    harbor = createHarbor(counts, tall);
+    harbor = createHarbor(scenes, tall);
     scene.innerHTML = terrain(harbor);
     return true;
   }
@@ -179,13 +295,13 @@ export function startCity(root: HTMLElement, onCounts?: OnCounts): CityEngine {
     if (!harbor) return changed;
     const sessions = openSessions();
     traffic.update(harbor, scene, sessions);
-    markers.draw({ harbor, data, district: district(), selected: selected() });
+    markers.draw({ harbor, data, scenes, district: district(), selected: selected() });
 
     part(root, '#crew', HTMLElement).textContent = sessions.length + ' agents';
-    const count = queue().length;
-    next.textContent = count ? 'Next · ' + count + ' need you' : 'All clear';
+    const count = updateNext();
     part(root, '#demo', HTMLElement).hidden = !data.demo;
     drawLenses();
+    syncCamera();
     if (data.ready && onCounts)
       report({
         open: sessions.length,
@@ -266,15 +382,15 @@ export function startCity(root: HTMLElement, onCounts?: OnCounts): CityEngine {
   // Selection
 
   /** Shows something in the panel, or the whole city without one. */
-  function open(next: Subject | null, animate = true) {
+  function open(next: Subject | null, animate = true, missingSession = false) {
     subject = next;
     minimized = false;
-    link = null;
+    unresolved = false;
+    missing.hidden = !missingSession;
     if (next) lens = null;
     openedHidden = data.sessions.some((t) => t.id === selected() && t.hidden);
     drawPanel();
     draw();
-    if (active) writeLink(selected());
     focusMap(animate);
     // The chosen button may be gone. Keep the keyboard next to what it opened.
     const focused = document.activeElement;
@@ -290,7 +406,6 @@ export function startCity(root: HTMLElement, onCounts?: OnCounts): CityEngine {
     const waiting = queue();
     const at = waiting.findIndex((t) => t.id === selected());
     if (waiting.length) openSession(waiting[(at + 1) % waiting.length]);
-    else open(null);
   }
 
   function overview() {
@@ -301,6 +416,7 @@ export function startCity(root: HTMLElement, onCounts?: OnCounts): CityEngine {
   function minimize() {
     minimized = true;
     drawPanel();
+    syncCamera();
     focusMap();
     restore.focus({ preventScroll: true });
   }
@@ -308,6 +424,7 @@ export function startCity(root: HTMLElement, onCounts?: OnCounts): CityEngine {
   function restorePanel() {
     minimized = false;
     drawPanel();
+    syncCamera();
     focusMap();
     inspector.focus({ preventScroll: true });
   }
@@ -316,7 +433,8 @@ export function startCity(root: HTMLElement, onCounts?: OnCounts): CityEngine {
   function receive(received: CityData) {
     const first = !data.ready;
     data = received;
-    if (link && !resolved && openLink(!first)) return;
+    scenes = describe();
+    if (first && follow(false)) return;
 
     const id = selected();
     if (id !== null) {
@@ -329,33 +447,39 @@ export function startCity(root: HTMLElement, onCounts?: OnCounts): CityEngine {
     }
     drawPanel();
     const changed = draw();
-    if (active && !link) writeLink(selected());
     if (changed) focusMap(false);
     else if (camera.view) markers.paint(camera.view);
   }
 
-  /** Opens the session from the address once. An unknown one stays in the address. */
-  function openLink(animate: boolean) {
-    resolved = true;
-    const target = data.sessions.find((t) => t.id === link);
-    if (!target) return false;
-    open({ kind: 'session', i: target.i, id: target.id }, animate);
-    return true;
-  }
-
-  /** The address has changed, or the map is back in front. */
-  function follow() {
-    const id = readLink();
-    if (id === null || id === selected()) {
-      link = null;
-      writeLink(selected());
-      // A link to the session behind a minimized inspector asks to see it.
-      if (id !== null && minimized) restorePanel();
-      return;
+  /** Session links take priority over a named district. An empty address restores the map as it was. */
+  function follow(animate = true) {
+    if (!data.ready) return false;
+    const address = readLink();
+    const { id } = address;
+    stats ||= address.stats;
+    unresolved = false;
+    if (address.depth) depth = true;
+    if (id && id === selected()) {
+      if (minimized) restorePanel();
+      return false;
     }
-    link = id;
-    resolved = false;
-    if (data.ready) openLink(true);
+    if (id) {
+      const target = data.sessions.find((t) => t.id === id);
+      if (target) {
+        open({ kind: 'session', i: target.i, id }, animate);
+        return true;
+      }
+      unresolved = true;
+    }
+    if (address.district || address.depth) {
+      const named = data.districts.findIndex((d) => d.name === address.district);
+      const i = named < 0 ? busiest() : named;
+      if (district() !== i || selected() || unresolved) {
+        open({ kind: 'district', i }, animate, unresolved);
+        return true;
+      }
+    }
+    return false;
   }
 
   // Input
@@ -366,6 +490,7 @@ export function startCity(root: HTMLElement, onCounts?: OnCounts): CityEngine {
   on('#in', () => zoom(1.3));
   on('#out', () => zoom(1 / 1.3));
   on('#fit', overview);
+  on('#center', recenter);
   on('#home', overview);
   on('#crew', () => open({ kind: 'crews' }));
   on('#next', openNext);
@@ -374,73 +499,34 @@ export function startCity(root: HTMLElement, onCounts?: OnCounts): CityEngine {
   on('#panel-close', () => open(null));
   on('#panel-restore', restorePanel);
 
-  interface Drag {
-    x: number;
-    y: number;
-    from: { x: number; y: number; z: number };
-    /** What a click here selects: a queue of cabs, or an island. */
-    jam?: string;
-    site?: string;
-  }
-  let drag: Drag | null = null;
-
-  map.addEventListener(
-    'pointerdown',
-    (e) => {
-      if (!(e.target instanceof Element) || e.target.closest('button')) return;
-      camera.stop();
-      if (!camera.view) return;
-      const near = (selector: string) =>
-        e.target instanceof Element
-          ? (e.target.closest<SVGElement>(selector)?.dataset ?? {})
-          : {};
-      drag = {
-        x: e.clientX,
-        y: e.clientY,
-        from: camera.view,
-        jam: near('[data-jam]').jam,
-        site: near('[data-site]').site,
-      };
-      map.setPointerCapture(e.pointerId);
+  // A tap on an island or a queue of cabs selects it. Markers are native buttons.
+  let site: string | undefined;
+  let jam: string | undefined;
+  const cancelPan = watchGestures(
+    flat,
+    {
+      start(target) {
+        if (!(target instanceof Element) || target.closest('button')) return false;
+        camera.stop();
+        site = target.closest<SVGElement>('[data-site]')?.dataset.site;
+        jam = target.closest<SVGElement>('[data-jam]')?.dataset.jam;
+        return true;
+      },
+      pan(dx, dy) {
+        const view = camera.view;
+        if (view) camera.set({ ...view, x: view.x + dx, y: view.y + dy });
+      },
+      zoom: camera.zoom,
+      turn: perspective.turn,
+      tap() {
+        if (jam) {
+          const t = openSessions().find((t) => t.id === jam);
+          if (t) openSession(t);
+        } else if (site !== undefined) open({ kind: 'district', i: Number(site) });
+        else if (subject) open(null);
+      },
     },
-    { signal },
-  );
-  map.addEventListener(
-    'pointermove',
-    (e) => {
-      if (!drag) return;
-      const { from } = drag;
-      camera.set({
-        x: from.x + e.clientX - drag.x,
-        y: from.y + e.clientY - drag.y,
-        z: from.z,
-      });
-    },
-    { signal },
-  );
-  map.addEventListener(
-    'pointerup',
-    (e) => {
-      if (!drag) return;
-      const { x, y, jam, site } = drag;
-      drag = null;
-      if (Math.hypot(e.clientX - x, e.clientY - y) >= 5) return;
-      if (jam) {
-        const t = openSessions().find((t) => t.id === jam);
-        if (t) openSession(t);
-      } else if (site !== undefined) open({ kind: 'district', i: Number(site) });
-      else if (subject) open(null);
-    },
-    { signal },
-  );
-  map.addEventListener('pointercancel', () => (drag = null), { signal });
-  map.addEventListener(
-    'wheel',
-    (e) => {
-      e.preventDefault();
-      zoom(Math.exp(-e.deltaY * 0.0015), { x: e.clientX, y: e.clientY });
-    },
-    { signal, passive: false },
+    signal,
   );
 
   function keyDown(e: KeyboardEvent) {
@@ -449,13 +535,30 @@ export function startCity(root: HTMLElement, onCounts?: OnCounts): CityEngine {
     if (part(root, 'dialog', HTMLDialogElement).open) return;
     if (e.target instanceof Element && e.target.closest('.composer')) return;
 
-    switch (e.key) {
-      case 'Escape': {
+    const pan = PANS[e.key];
+    if (
+      pan &&
+      perspective.current &&
+      (e.target === document.body || e.target instanceof HTMLCanvasElement)
+    ) {
+      e.preventDefault();
+      return perspective.current.pan(...pan);
+    }
+
+    switch (e.key.toLowerCase()) {
+      case 'q':
+      case '[':
+        return perspective.turn(-1);
+      case 'e':
+      case ']':
+        return perspective.turn(1);
+      case 'f':
+        return recenter();
+      case 'escape': {
         const i = district();
         return open(selected() !== null && i !== null ? { kind: 'district', i } : null);
       }
       case '0':
-        return open(null);
       case 'c':
         return overview();
       case 'n':
@@ -468,10 +571,17 @@ export function startCity(root: HTMLElement, onCounts?: OnCounts): CityEngine {
     }
   }
   window.addEventListener('keydown', keyDown, { signal });
-  window.addEventListener('hashchange', () => active && follow(), { signal });
+  window.addEventListener(
+    'hashchange',
+    () => {
+      if (active && !follow()) syncCamera();
+    },
+    { signal },
+  );
 
   // The window may change its size while something else is in front.
-  const size = () => innerWidth + ' ' + innerHeight;
+  const size = () =>
+    [innerWidth, innerHeight, header.offsetHeight, footer.offsetHeight].join(' ');
   let drawnSize = size();
   function resize() {
     if (!active || drawnSize === size()) return;
@@ -480,6 +590,12 @@ export function startCity(root: HTMLElement, onCounts?: OnCounts): CityEngine {
     focusMap(false);
   }
   window.addEventListener('resize', resize, { signal });
+  if (typeof ResizeObserver === 'function') {
+    const observer = new ResizeObserver(resize);
+    observer.observe(header);
+    observer.observe(footer);
+    signal.addEventListener('abort', () => observer.disconnect(), { once: true });
+  }
 
   draw();
   focusMap(false);
@@ -489,13 +605,13 @@ export function startCity(root: HTMLElement, onCounts?: OnCounts): CityEngine {
       if (value === active) return;
       active = value;
       if (active) {
-        resize();
         follow();
+        resize();
       } else {
-        drag = null;
+        cancelPan();
         camera.settle();
       }
-      traffic.setActive(active);
+      syncCamera();
       feed.setActive(active);
     },
     dispose() {

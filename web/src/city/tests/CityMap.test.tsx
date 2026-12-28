@@ -307,29 +307,19 @@ test('names of open windows are never cut in the bottom bar', async () => {
   await addStyles();
   await start('/#Codex-1');
   view.rerender(
-    <CityMap
-      active
-      taskbar={
-        <>
-          <button data-restore="desk">Work desk</button>
-          <button data-restore="district">3D district</button>
-        </>
-      }
-    />,
+    <CityMap active taskbar={<button data-restore="desk">Work desk</button>} />,
   );
   await settle();
   fireEvent.click(screen.getByRole('button', { name: 'Minimize inspector' }));
   const bar = document.querySelector('.taskbar')!;
   expect(getComputedStyle(bar).flexGrow).toBe('1');
   expect(getComputedStyle(bar).overflowX).toBe('auto');
-  for (const name of ['Work desk', '3D district']) {
-    const { flexShrink, maxWidth, overflow } = getComputedStyle(
-      within(bar as HTMLElement).getByRole('button', { name }),
-    );
-    expect(flexShrink).toBe('0');
-    expect(['', 'none']).toContain(maxWidth);
-    expect(overflow).not.toBe('hidden');
-  }
+  const desk = getComputedStyle(
+    within(bar as HTMLElement).getByRole('button', { name: 'Work desk' }),
+  );
+  expect(desk.flexShrink).toBe('0');
+  expect(['', 'none']).toContain(desk.maxWidth);
+  expect(desk.overflow).not.toBe('hidden');
   // The title of a session gives way instead, down to a width that can be pressed.
   const restore = getComputedStyle(document.querySelector('#panel-restore')!);
   expect([restore.flexShrink, restore.minWidth]).toEqual(['1', '60px']);

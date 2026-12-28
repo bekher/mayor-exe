@@ -39,7 +39,14 @@ test('the public demo greets once per tab, under a key of its own', async () => 
   expect((await open('/', { public: true })).greets).toBe(false);
 });
 
-test.each(['/desk.html', '/district.html', '/#Codex-1', '/desk.html#briefing'])(
+test.each([
+  '/desk.html',
+  '/district.html',
+  '/?view=3d',
+  '/?district=Bakery',
+  '/#Codex-1',
+  '/desk.html#briefing',
+])(
   'a direct link to %s does not greet, and neither does the map after it',
   async (address) => {
     for (const edition of [{ public: true }, { stamp: '1' }]) {

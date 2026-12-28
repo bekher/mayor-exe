@@ -362,3 +362,50 @@ test('measures four turns even with reduced motion, and disposes cleanly', async
   canvas.dispatchEvent(new Event('webglcontextrestored'));
   expect(queued()).toBe(0);
 });
+
+test.each([
+  [640, 700],
+  [1000, 290],
+])(
+  'the selected office stays pickable at the center of the free %i x %i area',
+  (width, height) => {
+    const labels = document.createElement('div');
+    Object.defineProperties(labels, {
+      clientWidth: { value: width },
+      clientHeight: { value: height },
+    });
+    const r = (renderer = new DistrictRenderer(canvas, events, labels));
+    const district = scene(),
+      id = district.buildings[4].id;
+    r.update(district);
+    r.select(id);
+    for (let turn = 0; turn < 4; turn++) {
+      r.rotate(1);
+      settle();
+      pointer('pointerdown', width / 2, height / 2);
+      pointer('pointerup', width / 2, height / 2);
+      expect(events.onSelect).toHaveBeenLastCalledWith(id);
+    }
+  },
+);
+
+test('an automatic office close-up refits when the inspector moves below the map', () => {
+  const labels = document.createElement('div');
+  const r = (renderer = new DistrictRenderer(canvas, events, labels));
+  const district = scene();
+  r.update(district);
+  r.select(district.buildings[2].id);
+  settle();
+  expect(r['view'].zoom).toBe(3);
+  Object.defineProperties(labels, {
+    clientWidth: { value: 320 },
+    clientHeight: { value: 130 },
+  });
+  r.resize();
+  settle();
+  expect(r['view'].zoom).toBeCloseTo(130 / 200);
+  r.zoom(4);
+  r.focus(true);
+  settle();
+  expect(r['view'].zoom).toBeCloseTo(130 / 200);
+});

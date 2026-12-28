@@ -1,4 +1,4 @@
-import { APPS, HOME } from '../desktop/routes.ts';
+import { APPS, HOME, appAt } from '../desktop/routes.ts';
 import {
   useEffect,
   useRef,
@@ -136,7 +136,8 @@ export function Desk() {
   useWindowEvent('hashchange', () => follow(), { enabled: visible });
 
   useEffect(() => {
-    if (!visible) return;
+    // The desktop changes the path before React deactivates this window.
+    if (!visible || appAt(location.pathname) !== 'desk') return;
     // A dead link stays in the address until something else is chosen.
     if (view === 'queue' && (!snapshot || request || missing)) return;
     writeAddress(view, activeId);
@@ -232,7 +233,6 @@ export function Desk() {
       >
         <nav aria-label="Pages">
           <a href={HOME}>City map</a>
-          <a href={APPS.district.path}>3D district</a>
           <a href={APPS.desk.path + '#briefing'}>Briefing</a>
         </nav>
         <GetLink />

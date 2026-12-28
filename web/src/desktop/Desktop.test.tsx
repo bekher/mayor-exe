@@ -7,11 +7,10 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
-import { useState, type ReactNode } from 'react';
+import { type ReactNode } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { Session, Snapshot } from '../../../shared/contracts.ts';
 import { Desktop } from './Desktop.tsx';
-import { useWindow } from './window.ts';
 
 // The real Desk runs in these tests. The two drawn views have tests of their own.
 vi.mock('../city/CityMap.tsx', () => ({
@@ -19,26 +18,20 @@ vi.mock('../city/CityMap.tsx', () => ({
     <div data-testid="map" data-active={active}>
       <a href="/desk.html">Work desk</a>
       <a href="/desk.html#briefing">Briefing</a>
-      <a href="/district.html">3D district</a>
       <a href="https://example.com/desk.html">Elsewhere</a>
       <footer>{taskbar}</footer>
     </div>
   ),
 }));
-vi.mock('../district/District.tsx', () => ({
-  District() {
-    const { minimize, close } = useWindow();
-    const [turns, setTurns] = useState(0);
-    if (location.search === '?broken') throw Error('No view');
-    return (
-      <>
-        <button onClick={() => setTurns(turns + 1)}>Turned {turns}</button>
-        <button onClick={minimize}>Minimize 3D district</button>
-        <button onClick={close}>Close 3D district</button>
-      </>
-    );
-  },
-}));
+vi.mock('../desk/Desk.tsx', async (original) => {
+  const { Desk } = await original<typeof import('../desk/Desk.tsx')>();
+  return {
+    Desk: () => {
+      if (location.search === '?broken') throw Error('No view');
+      return <Desk />;
+    },
+  };
+});
 
 const at = Date.now() - 120000;
 const session = (n: number): Session => ({
@@ -153,50 +146,41 @@ test('a window opens over the map and minimizing keeps its state for the taskbar
 
 test('closing discards a window and its taskbar entry', async () => {
   await start('/');
-  await follow('3D district');
-  await press('Turned 0');
-  await press('Close 3D district');
-  expect(windowOf('3D district')).toBeNull();
+  await follow('Work desk');
+  const search = await screen.findByRole('searchbox');
+  fireEvent.change(search, { target: { value: 'Agent 1' } });
+  await press('Close Work desk');
+  expect(windowOf('Work desk')).toBeNull();
   expect(entries()).toEqual([]);
   expect(location.pathname).toBe('/');
-  expect(document.activeElement?.textContent).toBe('3D district');
+  expect(document.activeElement?.textContent).toBe('Work desk');
 
-  await follow('3D district');
-  expect(await screen.findByText('Turned 0')).toBeTruthy();
+  await follow('Work desk');
+  expect((await screen.findByRole<HTMLInputElement>('searchbox')).value).toBe('');
 });
 
-test('several windows wait next to each other and links switch between them', async () => {
-  await start('/district.html');
-  await press('Turned 0');
-  // A direct link starts the map only when it is first seen.
+test('a direct link starts the map when it is first seen', async () => {
+  await start('/desk.html#briefing');
+  await screen.findByRole('main', { name: 'Since last check-in' });
   expect(screen.queryByTestId('map')).toBeNull();
-  await press('Minimize 3D district');
-  await follow('Briefing');
-  expect(location.hash).toBe('#briefing');
-  expect(await screen.findByRole('main', { name: 'Since last check-in' })).toBeTruthy();
-
   await press('Minimize Work desk');
-  expect(entries()).toEqual(['3D district', 'Work desk']);
-  fireEvent.click(document.querySelector('[data-restore=district]')!);
-  await settle();
-  expect(screen.getByText('Turned 1')).toBeTruthy();
-  expect([shown('3D district'), shown('Work desk')]).toEqual([true, false]);
+  expect(entries()).toEqual(['Work desk']);
+  expect(map().dataset.active).toBe('true');
 });
 
-test('Back and Forward move between the map and the windows', async () => {
+test('Back and Forward move between the map and the desk', async () => {
   await start('/#Codex-1');
-  await follow('3D district');
-  await press('Turned 0');
-
+  await follow('Work desk');
+  const search = await screen.findByRole('searchbox');
   await travel(() => history.back());
   expect(location.pathname + location.hash).toBe('/#Codex-1');
-  expect(shown('3D district')).toBe(false);
-  expect(entries()).toEqual(['3D district']);
-  expect(document.activeElement).toBe(document.querySelector('[data-restore=district]'));
+  expect(shown('Work desk')).toBe(false);
+  expect(entries()).toEqual(['Work desk']);
+  expect(document.activeElement).toBe(document.querySelector('[data-restore=desk]'));
 
   await travel(() => history.forward());
-  expect(shown('3D district')).toBe(true);
-  expect(screen.getByText('Turned 1')).toBeTruthy();
+  expect(shown('Work desk')).toBe(true);
+  expect(screen.getByRole('searchbox')).toBe(search);
 });
 
 test('other links and modified clicks are left to the browser', async () => {
@@ -226,9 +210,9 @@ test('other links and modified clicks are left to the browser', async () => {
 
 test('a view that fails leaves the map and a way back', async () => {
   vi.spyOn(console, 'error').mockImplementation(() => {});
-  await start('/district.html?broken');
+  await start('/desk.html?broken');
   await waitFor(() => expect(screen.getByRole('alert')).toBeTruthy());
-  await press('Close 3D district');
+  await press('Close Work desk');
   expect(map().dataset.active).toBe('true');
   expect(entries()).toEqual([]);
 });

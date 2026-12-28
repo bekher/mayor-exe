@@ -17,16 +17,18 @@ import { EYE, TILT, towards, type Size, type View } from '../scene/view.ts';
 export const LANDMARK = '';
 
 /** Same projection as `project` in view.ts. */
-export function aim(camera: OrthographicCamera, v: View, size: Size) {
+export function aim(camera: OrthographicCamera, v: View, size: Size, surface = size) {
   const w = size.width / v.zoom / 2,
     h = size.height / v.zoom / 2;
   // Far enough to hold the ground at the top and bottom of the screen.
-  const reach = h / Math.tan(TILT) + 500,
+  // Extend the water under the inspector, leaving the focal point in the free area.
+  const bottom = h + (surface.height - size.height) / v.zoom;
+  const reach = bottom / Math.tan(TILT) + 500,
     [x, y, z] = towards(v.yaw);
   camera.left = -w;
-  camera.right = w;
+  camera.right = w + (surface.width - size.width) / v.zoom;
   camera.top = h;
-  camera.bottom = -h;
+  camera.bottom = -bottom;
   camera.near = 0;
   camera.far = reach * 2;
   camera.position.set(v.x + x * reach, EYE + y * reach, v.z + z * reach);

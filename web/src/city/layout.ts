@@ -1,8 +1,8 @@
 // Plan in street coordinates. A step along either avenue projects to a
 // 2:1 diagonal. Streets belong to the block, never to a single building.
-export const FRONTAGE = 76;
-export const AVENUE = 24;
-export const QUAY = 16;
+import { lotAt, type Lot as Address } from '../district/scene/plan.ts';
+import type { SceneDescription } from '../district/scene/scene.ts';
+export { FRONTAGE, AVENUE, QUAY } from '../district/scene/plan.ts';
 /** Water between two districts. */
 const GAP = 94;
 
@@ -45,9 +45,10 @@ export interface CityPlan {
   channels: number[];
 }
 
-/** An address for each of `count` offices. Without any, a small decorative island. */
-export function districtPlan(count: number, i: number): DistrictPlan {
-  if (!count) {
+// Both cameras use the same lots. Empty districts keep their decorative islands in 2D.
+export function districtPlan(scene: SceneDescription): DistrictPlan {
+  const { district: i, extent: radius, streets, buildings } = scene;
+  if (!buildings.length) {
     const top = i === 0 || i === 6 ? 166 : 132;
     const height = top + 116;
     return {
@@ -63,38 +64,24 @@ export function districtPlan(count: number, i: number): DistrictPlan {
     };
   }
 
-  const n = Math.ceil(Math.sqrt(count + 4));
-  let street = QUAY + AVENUE / 2;
-  const streets = [street];
-  for (let k = 2; k < n; k += 2) streets.push((street += AVENUE + 2 * FRONTAGE));
-  streets.push((street += AVENUE + (n % 2 || 2) * FRONTAGE));
-
-  const radius = street + QUAY + AVENUE / 2;
+  function project({ a, b, x: u, z: v, low }: Address): Lot {
+    return {
+      a,
+      b,
+      u,
+      v,
+      dx: u - v,
+      dy: (u + v - radius) / 2 + 14,
+      size: 64,
+      low,
+      height: low ? 74 : 86,
+    };
+  }
+  const lots = buildings.map((b) => project(lotAt(b.lot)));
+  const gardens = scene.gardens.map(project);
   const half = radius + 12;
   const end = radius / 2 + 28;
   const top = radius / 2 + 74;
-  const positions = Array.from(
-    { length: n },
-    (_, j) => QUAY + AVENUE + FRONTAGE / 2 + j * FRONTAGE + Math.floor(j / 2) * AVENUE,
-  );
-  const lots: Lot[] = [];
-  for (const [a, u] of positions.entries())
-    for (const [b, v] of positions.entries()) {
-      // The district landmark and its plaza.
-      if (a < 2 && b < 2) continue;
-      // Front corners share the shortest sightline with the preceding roof.
-      const low = Boolean(a % 2 && b % 2);
-      const dx = u - v;
-      const dy = (u + v - radius) / 2 + 14;
-      lots.push({ a, b, u, v, dx, dy, size: 64, low, height: low ? 74 : 86 });
-    }
-
-  // Distribute parks along the promenade, leaving the street fronts intact.
-  lots.sort((a, b) => a.u + a.v - b.u - b.v || a.u - b.u);
-  const gardens: Lot[] = [];
-  for (let k = 0; lots.length > count; k++)
-    gardens.push(...lots.splice((k * 7 + 2) % lots.length, 1));
-
   return {
     lots,
     gardens,
@@ -109,8 +96,8 @@ export function districtPlan(count: number, i: number): DistrictPlan {
 }
 
 /** Rows of districts, sized by their number of offices. */
-export function cityPlan(counts: number[], tall: boolean): CityPlan {
-  const districts = counts.map(districtPlan);
+export function cityPlan(scenes: SceneDescription[], tall: boolean): CityPlan {
+  const districts = scenes.map(districtPlan);
   const bands = tall
     ? [
         [1, 2],

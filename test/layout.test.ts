@@ -1,12 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { cityPlan, districtPlan } from '../web/src/city/layout.ts';
+import { surveyor } from '../web/src/district/scene/scene.ts';
 
+import { crew, districtScene } from '../web/src/district/tests/fixtures.ts';
 test('every address faces an avenue and stays clear of the landmark and shoreline', () => {
   let width = 0,
     height = 0;
   for (let count = 0; count <= 256; count++) {
-    const p = districtPlan(count, 0);
+    const p = districtPlan(districtScene(count));
     assert.equal(p.lots.length, count);
     assert.ok(p.width >= width && p.height >= height);
     width = p.width;
@@ -28,7 +30,7 @@ test('every address faces an avenue and stays clear of the landmark and shorelin
 
 test('projected roof badges and clickable building bounds remain separate', () => {
   for (const n of [1, 5, 12, 18, 19, 32, 65, 128, 256]) {
-    const { lots } = districtPlan(n, 0);
+    const { lots } = districtPlan(districtScene(n));
     for (const [i, a] of lots.entries())
       for (const b of lots.slice(i + 1)) {
         assert.ok(
@@ -43,7 +45,10 @@ test('projected roof badges and clickable building bounds remain separate', () =
 test('districts do not overlap in wide or tall layouts', () => {
   for (const tall of [false, true])
     for (const n of [0, 1, 18, 39, 100, 256]) {
-      const { plans, width, height } = cityPlan([n, 37, 0, 12, 0, 0, 0, 0], tall);
+      const { plans, width, height } = cityPlan(
+        [n, 37, 0, 12, 0, 0, 0, 0].map(districtScene),
+        tall,
+      );
       const boxes = plans.map((p) => ({
         x: p.x - p.half,
         y: p.y - p.top,
@@ -59,4 +64,19 @@ test('districts do not overlap in wide or tall layouts', () => {
         }
       }
     }
+});
+
+test('2D markers project the same lots as 3D, including holes after offices leave', () => {
+  const survey = surveyor();
+  const agents = crew(20);
+  survey(0, agents);
+  const scene = survey(0, agents.filter((_, k) => k % 3 !== 0).toReversed());
+  const plan = districtPlan(scene);
+  for (const [j, office] of scene.buildings.entries()) {
+    const lot = plan.lots[j];
+    assert.equal(lot.u, office.x);
+    assert.equal(lot.v, office.z);
+    assert.equal(lot.low, office.low);
+  }
+  assert.equal(plan.gardens.length, scene.gardens.length);
 });
